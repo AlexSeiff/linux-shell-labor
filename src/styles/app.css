@@ -89,7 +89,7 @@ kbd {
 .xp-bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; transition: width 0.4s; }
 
 .page { max-width: 1180px; margin: 0 auto; padding: 32px 24px 120px; }
-.lesson-toggle { display: none; }
+.btn.lesson-toggle { display: none; }
 .progress-tools { display: flex; gap: 10px; flex-wrap: wrap; }
 .unit-layout > main, .lab-grid > *, .lesson-body > *, .ex-body > * { min-width: 0; }
 .fstree { overflow-x: auto; }
@@ -507,7 +507,7 @@ figure { margin: 0; }
 @media (max-width: 980px) {
   .unit-layout { grid-template-columns: 1fr; gap: 16px; }
   .unit-side { position: static; max-height: none; }
-  .lesson-toggle { display: inline-flex; margin-top: 12px; }
+  .btn.lesson-toggle { display: inline-flex; margin-top: 12px; }
   .lesson-nav:not(.is-open) { display: none; }
   .hero { grid-template-columns: 1fr; padding: 28px 22px; }
   .hero h1 { font-size: 30px; }

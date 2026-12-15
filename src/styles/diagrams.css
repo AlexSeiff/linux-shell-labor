@@ -97,7 +97,7 @@
 .dg-pipe .link { flex: 1; min-width: 90px; height: 2px; background: var(--accent); position: relative; margin: 0 6px; }
 .dg-pipe .link::after { content: ''; position: absolute; right: -2px; top: -5px; border: 6px solid transparent; border-left-color: var(--accent); border-right: 0; }
 .dg-pipe .link span { position: absolute; top: -22px; left: 50%; transform: translateX(-50%); font: 600 11.5px var(--mono); color: var(--accent); white-space: nowrap; }
-.dg-pipe .link.end { min-width: 60px; }
+.dg-pipe .link.end { flex: 0 0 70px; min-width: 70px; }
 .dg-pipe .screen { background: var(--accent); color: #fff; font: 700 15px var(--mono); padding: 10px 14px; border-radius: 10px; }
 .dg-pipe .note { flex-basis: 100%; font-size: 14px; color: var(--muted); margin-top: 6px; }
 
