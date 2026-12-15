@@ -62,6 +62,20 @@ function fixExp(s: string): string {
   return s.replace(/e([+-])(\d)$/, 'e$10$2');
 }
 
+/** Wie C-printf %.<p>f für x >= 0: exakte Halbwerte werden zur geraden Ziffer gerundet (2.25 → 2.2). */
+export function cFixed(x: number, p: number): string {
+  p = Math.min(p, 100);
+  if (x >= 1e21) return BigInt(Math.round(x)).toString() + (p ? '.' + '0'.repeat(p) : '');
+  const s = x.toFixed(p);
+  const more = Math.min(100, p + 60);
+  if (more === p) return s;
+  const exact = x.toFixed(more);
+  const tail = exact.slice(exact.length - (more - p));
+  if (!/^50*$/.test(tail)) return s;
+  const down = exact.slice(0, exact.length - tail.length).replace(/\.$/, '');
+  return Number(down[down.length - 1]) % 2 === 0 ? down : s;
+}
+
 export function formatG(x: number, prec: number, alt = false): string {
   if (!Number.isFinite(x)) return x > 0 ? 'inf' : x < 0 ? '-inf' : 'nan';
   if (prec === 0) prec = 1;
@@ -184,7 +198,7 @@ export function formatOnce(
         const p = prec ?? 6;
         let s: string;
         if (!Number.isFinite(n)) s = Number.isNaN(n) ? 'nan' : n > 0 ? 'inf' : '-inf';
-        else if (type === 'f' || type === 'F') s = Math.abs(n).toFixed(p);
+        else if (type === 'f' || type === 'F') s = cFixed(Math.abs(n), p);
         else if (type === 'e' || type === 'E') s = fixExp(Math.abs(n).toExponential(p));
         else s = formatG(Math.abs(n), p, flags.includes('#'));
         if (type === 'E' || type === 'G' || type === 'F') s = s.toUpperCase();

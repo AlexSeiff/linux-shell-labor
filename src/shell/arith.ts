@@ -70,6 +70,11 @@ export function parseNumber(v: string): number {
   throw new ArithError(`value too great for base (error token is "${v}")`);
 }
 
+/** 64-Bit-Ganzzahl wie in Bash. */
+function big(n: bigint): number {
+  return Number(BigInt.asIntN(64, n));
+}
+
 function int(n: number): number {
   return Number.isFinite(n) ? Math.trunc(n) : 0;
 }
@@ -100,7 +105,9 @@ class Evaluator {
   }
 
   private fail(what: string): never {
-    throw new ArithError(`${what} (error token is "${this.src.slice(this.cur.pos)}")`);
+    // Wie Bash: am Ende des Ausdrucks zeigt der Fehler auf das letzte gelesene Token.
+    const t = this.cur.k === 'eof' && this.i > 0 ? this.toks[this.i - 1] : this.cur;
+    throw new ArithError(`${what} (error token is "${this.src.slice(t.pos).trimEnd()}")`);
   }
 
   private isOp(v: string): boolean {
@@ -212,7 +219,7 @@ class Evaluator {
       case '%':
         if (b === 0) {
           if (this.skip) return 0;
-          throw new ArithError(`division by zero (error token is "${this.src.slice(this.toks[this.i - 1].pos).trim() || String(b)}")`);
+          throw new ArithError(`division by 0 (error token is "${this.src.slice(this.toks[this.i - 1].pos).trim() || String(b)}")`);
         }
         return op === '/' ? int(a / b) : a % b;
       case '**':
@@ -221,11 +228,11 @@ class Evaluator {
           throw new ArithError('exponent less than 0');
         }
         return int(a ** b);
-      case '<<': return a << b;
-      case '>>': return a >> b;
-      case '&': return a & b;
-      case '|': return a | b;
-      case '^': return a ^ b;
+      case '<<': return big(BigInt(a) << BigInt(b & 63));
+      case '>>': return big(BigInt(a) >> BigInt(b & 63));
+      case '&': return big(BigInt(a) & BigInt(b));
+      case '|': return big(BigInt(a) | BigInt(b));
+      case '^': return big(BigInt(a) ^ BigInt(b));
       case '==': return a === b ? 1 : 0;
       case '!=': return a !== b ? 1 : 0;
       case '<': return a < b ? 1 : 0;
@@ -255,7 +262,7 @@ class Evaluator {
           return this.unary() ? 0 : 1;
         case '~':
           this.i++;
-          return ~this.unary();
+          return big(~BigInt(this.unary()));
         case '-':
           this.i++;
           return -this.unary();

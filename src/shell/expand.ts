@@ -56,6 +56,15 @@ function expandParts(sh: Interp, parts: WordPart[], b: Builder, inDq: boolean): 
         break;
       case 'param': {
         const v = paramValue(sh, p.p, inDq);
+        if (typeof v === 'object' && !Array.isArray(v)) {
+          // ${x:-wort} / ${x:+wort}: Quoting im Wort bleibt erhalten, Tilde wird expandiert
+          for (const q of inDq ? v.word.parts : tilde(sh, v.word.parts)) {
+            // unquotierter Text im Wort wird wie ein Expansionsergebnis an IFS geteilt
+            if (q.t === 'lit' && !inDq) b.add(q.v, false, true);
+            else expandParts(sh, [q], b, inDq);
+          }
+          break;
+        }
         if (Array.isArray(v)) {
           v.forEach((x, i) => {
             if (i) b.brk();
@@ -66,6 +75,9 @@ function expandParts(sh: Interp, parts: WordPart[], b: Builder, inDq: boolean): 
       }
       case 'cmd':
         b.add(sh.commandSubst(p.node), inDq, !inDq);
+        break;
+      case 'procsub':
+        b.add(sh.processSubst(p.dir, p.node), true, false);
         break;
       case 'arith':
         b.add(String(sh.arithExpand(expandTemplate(sh, p.parts))), inDq, !inDq);
@@ -140,7 +152,7 @@ function globField(sh: Interp, f: Field): string[] {
   const pat = f.segs.map((s) => (s.q ? escapeGlob(s.s) : s.s)).join('');
   if (!hasGlob(pat)) return [text];
   const m = globExpand(sh, pat);
-  return m.length ? m : [text];
+  return m.length ? m : sh.shopt.has('nullglob') ? [] : [text];
 }
 
 export function globExpand(sh: Interp, pattern: string): string[] {
@@ -164,7 +176,7 @@ export function globExpand(sh: Interp, pattern: string): string[] {
       const dn = fs.node(dirAbs);
       if (!dn || dn.kind !== 'dir' || !canAccess(dn, 4)) continue;
       const re = globRegex(seg);
-      const dotOk = seg.startsWith('.') || seg.startsWith('\\.');
+      const dotOk = seg.startsWith('.') || seg.startsWith('\\.') || sh.shopt.has('dotglob');
       for (const name of dn.children.keys()) {
         if (name.startsWith('.') && !dotOk) continue;
         if (!re.test(name)) continue;
@@ -329,7 +341,8 @@ function listResult(sh: Interp, list: string[], kind: '@' | '*', inDq: boolean):
   return list.join(ifs.slice(0, 1));
 }
 
-function paramValue(sh: Interp, p: ParamExp, inDq: boolean): string | string[] {
+function paramValue(sh: Interp, p: ParamExp, inDq: boolean): string | string[] | { word: Word } {
+  if (p.bad !== undefined) throw new ExpansionFailure(`\${${p.bad}}: bad substitution`);
   let name = p.name;
   let index = p.index;
   if (p.op === 'indirect') {
@@ -347,6 +360,13 @@ function paramValue(sh: Interp, p: ParamExp, inDq: boolean): string | string[] {
     const v = index ? sh.getElemT(name, index) : sh.getScalar(name);
     if (v === undefined && sh.opts.u) unbound(name);
     return String([...(v ?? '')].length);
+  }
+  if (p.op === 'names') {
+    const names = new Set<string>();
+    for (const scope of [sh.globals, ...sh.scopes]) {
+      for (const [k, v] of scope) if (k.startsWith(name) && (v.value !== undefined || v.arr)) names.add(k);
+    }
+    return listResult(sh, [...names].sort(), index === '*' ? '*' : '@', inDq);
   }
   if (p.op === 'keys') return listResult(sh, sh.arrayKeys(name), index === '*' ? '*' : '@', inDq);
   const isList = isPos || index === '@' || index === '*';
@@ -369,9 +389,9 @@ function paramValue(sh: Interp, p: ParamExp, inDq: boolean): string | string[] {
       const unset = isList ? list.length === 0 : v === undefined;
       const empty = isList ? list.join('') === '' : v === '';
       const nullish = unset || (mod.colon && empty);
-      if (mod.kind === '+') return nullish ? '' : expandString(sh, mod.arg);
+      if (mod.kind === '+') return nullish ? '' : { word: mod.arg };
       if (!nullish) return isList ? listResult(sh, list, kind, inDq) : v!;
-      if (mod.kind === '-') return expandString(sh, mod.arg);
+      if (mod.kind === '-') return { word: mod.arg };
       if (mod.kind === '=') {
         if (isList || !/^[A-Za-z_]/.test(name)) throw new ExpansionFailure(`$${name}: cannot assign in this way`);
         const val = expandString(sh, mod.arg);

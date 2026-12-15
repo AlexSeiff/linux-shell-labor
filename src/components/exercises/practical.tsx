@@ -157,7 +157,7 @@ export function ScriptExercise({ ex, solved, showSolution, onSolved }: KindProps
             </label>
           )}
           <button type="button" className="term-btn" onClick={run}>▶ Ausführen</button>
-          <button type="button" className="term-btn go" onClick={check}>✓ Prüfen ({ex.tests.length} Tests)</button>
+          <button type="button" className="term-btn go" onClick={check}>✓ Prüfen ({ex.tests.length} {ex.tests.length === 1 ? 'Test' : 'Tests'})</button>
         </div>
         {runOut && (
           <div className="run-output" aria-live="polite">
@@ -208,9 +208,9 @@ export function ScriptExercise({ ex, solved, showSolution, onSolved }: KindProps
       )}
 
       {outcomes && (allOk ? (
-        <Feedback fb={{ tone: 'ok', text: `Alle ${outcomes.length} Tests bestanden!` }} />
+        <Feedback fb={{ tone: 'ok', text: outcomes.length === 1 ? 'Test bestanden!' : `Alle ${outcomes.length} Tests bestanden!` }} />
       ) : (
-        <Feedback fb={{ tone: 'err', text: `${passed} von ${outcomes.length} Tests bestanden${missing.length ? ', Vorgaben nicht erfüllt' : ''}.` }} />
+        <Feedback fb={{ tone: 'err', text: `${passed} von ${outcomes.length} ${outcomes.length === 1 ? 'Test' : 'Tests'} bestanden${missing.length ? ', Vorgaben nicht erfüllt' : ''}.` }} />
       ))}
 
       {solved && !outcomes && !showSolution && (

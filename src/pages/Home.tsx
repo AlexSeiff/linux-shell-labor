@@ -1,6 +1,6 @@
 import { units, unitExercises } from '../content';
 import { href } from '../lib/router';
-import { isPractical, levelFor, useProgress, xpFor } from '../lib/progress';
+import { isPractical, levelFor, progress, useProgress, xpFor } from '../lib/progress';
 import { COLOR } from '../components/blocks';
 import type { CSSProperties } from 'react';
 
@@ -102,6 +102,50 @@ export function Home() {
             <p>Alle wichtigen Befehle und Syntax zum Nachschlagen.</p>
           </div>
         </a>
+      </div>
+
+      <div className="section-title">
+        <h2>Fortschritt</h2>
+        <span>wird nur in diesem Browser gespeichert</span>
+      </div>
+      <div className="progress-tools">
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            const blob = new Blob([progress.exportJson()], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'shell-labor-fortschritt.json';
+            a.click();
+            URL.revokeObjectURL(a.href);
+          }}
+        >
+          ⬇ Exportieren
+        </button>
+        <label className="btn">
+          ⬆ Importieren
+          <input
+            type="file"
+            accept="application/json,.json"
+            hidden
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (!file) return;
+              if (!progress.importJson(await file.text())) alert('Die Datei enthält keinen gültigen Shell-Labor-Fortschritt.');
+            }}
+          />
+        </label>
+        <button
+          type="button"
+          className="btn ghost"
+          onClick={() => {
+            if (confirm('Gelöste Übungen, XP und gespeicherte Skript-Entwürfe werden gelöscht. Das lässt sich nicht rückgängig machen.')) progress.reset();
+          }}
+        >
+          Zurücksetzen
+        </button>
       </div>
     </main>
   );

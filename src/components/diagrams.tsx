@@ -310,7 +310,7 @@ function PathLookup() {
       </div>
       <div className="dg-path-dirs">
         {dirs.map((x, i) => (
-          <div key={x.d} className={`dir ${x.hit ? 'hit' : ''}`} style={{ animationDelay: `${i * 0.35}s` }}>
+          <div key={x.d} className={`dir ${x.hit ? 'hit' : ''}`} style={{ animationDelay: `${i * 0.15}s` }}>
             <code>{x.d}/backup</code>
             <span>{x.hit ? '✓ gefunden & ausführbar → starten' : '✗ nicht da'}</span>
           </div>

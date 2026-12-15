@@ -70,15 +70,15 @@ function columns(names: string[], width = 80): string {
 
 export const ls: Command = (ctx) => {
   const p = parseArgs(ctx, {
-    bool: 'laA1hRrdtSFi',
-    long: { all: 'a', 'almost-all': 'A', 'human-readable': 'h', recursive: 'R', reverse: 'r', directory: 'd', classify: 'F' },
+    bool: 'laA1hRrdtSFiC',
+    long: { all: 'a', 'almost-all': 'A', 'human-readable': 'h', recursive: 'R', reverse: 'r', directory: 'd', classify: 'F', color: '~' },
   });
   if (!p) return 2;
   const f = (c: string) => p.flags.has(c);
   const long = f('l');
   const all = f('a');
   const almost = f('A');
-  const oneCol = f('1') || !ctx.io.out.tty;
+  const oneCol = f('1') || (!ctx.io.out.tty && !f('C'));
   let status = 0;
   const out: string[] = [];
   const suffix = (n: FsNode) => (!f('F') ? '' : n.kind === 'dir' ? '/' : canAccess(n, 1) ? '*' : '');
@@ -544,7 +544,7 @@ export const chmod: Command = (ctx) => {
     if (rec && n.kind === 'dir') for (const [k, c] of n.children) apply(`${shown}/${k}`, c);
   };
   if (applyMode(0o644, spec, false) === null) {
-    fail(ctx, `invalid mode: '${spec}'`);
+    usage(ctx, `invalid mode: '${spec}'`);
     return 1;
   }
   for (const f of files) {

@@ -53,6 +53,26 @@ export const progress = {
   },
   reset() {
     update(() => empty);
+    try {
+      for (const k of Object.keys(localStorage)) if (k.startsWith('shell-labor-entwurf:')) localStorage.removeItem(k);
+    } catch {
+      /* ignorieren */
+    }
+  },
+  exportJson(): string {
+    return JSON.stringify({ app: 'shell-labor', version: 1, progress: state }, null, 2);
+  },
+  /** Liefert false, wenn die Datei kein gültiger Fortschritt ist. */
+  importJson(text: string): boolean {
+    try {
+      const data = JSON.parse(text) as { app?: string; progress?: ProgressState };
+      const p = data.progress;
+      if (data.app !== 'shell-labor' || !p || typeof p.solved !== 'object') return false;
+      update(() => ({ ...empty, ...p }));
+      return true;
+    } catch {
+      return false;
+    }
   },
 };
 

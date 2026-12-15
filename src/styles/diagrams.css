@@ -104,7 +104,12 @@
 @media (max-width: 860px) {
   .dg-two, .dg-quote-grid, .dg-exit-boxes { grid-template-columns: 1fr; }
   .dg-perm-row { grid-template-columns: repeat(2, 1fr); }
-  .dg-redir-row { grid-template-columns: 1fr 1fr; }
+  .dg-redir { gap: 0; }
+  .dg-redir-row { grid-template-columns: auto 1fr; gap: 6px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .dg-redir-row:last-child { border-bottom: 0; }
+  .dg-redir-row .op { grid-column: 1 / -1; width: fit-content; }
+  .dg-redir-row .target { width: fit-content; }
+  .dg-redir-row .desc { grid-column: 1 / -1; }
   .dg-fn { grid-template-columns: 1fr; }
   .dg-fn .arrow { transform: rotate(90deg); justify-self: center; }
   .dg-exit-rows .row { grid-template-columns: auto auto auto; }

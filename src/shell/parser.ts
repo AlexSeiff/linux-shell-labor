@@ -9,6 +9,8 @@ export class ShellSyntaxError extends Error {
   }
 }
 
+class BadSubst {}
+
 type WordTok = { k: 'word'; w: Word; pos: number };
 type OpTok = { k: 'op'; v: string; fd: number | null; pos: number };
 type Tok = WordTok | OpTok | { k: 'nl'; pos: number } | { k: 'eof'; pos: number };
@@ -56,9 +58,13 @@ const ANSI: Record<string, string> = { n: '\n', t: '\t', r: '\r', a: '\x07', b: 
 export class Parser {
   pos: number;
   private peeked: Tok | null = null;
-  private heredocs: { r: Redir; delim: string; strip: boolean }[] = [];
+  private heredocs: { r: Redir; delim: string; strip: boolean; line: number }[] = [];
+  /** Warnungen (z. B. Here-Doc ohne Endmarke), die der Interpreter ausgibt. */
+  warnings: { line: number; msg: string }[] = [];
   private readonly nls: number[];
   private dqDepth = 0;
+  /** In "${x:-'…'}" sind einfache Anführungszeichen normale Zeichen. */
+  private sqLiteral = false;
 
   constructor(
     private readonly src: string,
@@ -94,12 +100,13 @@ export class Parser {
   // ---------- Lexer ----------
 
   private next(): Tok {
+    let t: Tok;
     if (this.peeked) {
-      const t = this.peeked;
+      t = this.peeked;
       this.peeked = null;
-      return t;
-    }
-    return this.lex();
+    } else t = this.lex();
+    this.lastEnd = this.tokEnd.get(t) ?? this.pos;
+    return t;
   }
 
   private peek(): Tok {
@@ -107,7 +114,17 @@ export class Parser {
     return this.peeked;
   }
 
+  private tokEnd = new WeakMap<Tok, number>();
+  /** Endposition des zuletzt verbrauchten Tokens. */
+  private lastEnd = 0;
+
   private lex(): Tok {
+    const t = this.lexToken();
+    this.tokEnd.set(t, this.pos);
+    return t;
+  }
+
+  private lexToken(): Tok {
     const s = this.src;
     for (;;) {
       const c = s[this.pos];
@@ -130,6 +147,15 @@ export class Parser {
     if (m) {
       this.pos += m[0].length;
       return { k: 'op', v: m[2], fd: Number(m[1]), pos: start };
+    }
+    if ((s[start] === '<' || s[start] === '>') && s[start + 1] === '(') {
+      // Prozessersetzung <(…) / >(…)
+      const sub = new Parser(s, start + 2, this.lineBase, this.nls);
+      const node = sub.parseSubst();
+      this.pos = sub.pos;
+      const w = this.readWordParts((c) => META.includes(c));
+      const part: WordPart = { t: 'procsub', dir: s[start] as '<' | '>', node };
+      return { k: 'word', w: { parts: [part, ...w.parts], raw: s.slice(start, this.pos) }, pos: start };
     }
     for (const op of OPS) {
       if (s.startsWith(op, start)) {
@@ -168,6 +194,7 @@ export class Parser {
     const s = this.src;
     for (const h of this.heredocs) {
       const lines: string[] = [];
+      let closed = false;
       while (this.pos < s.length) {
         let e = s.indexOf('\n', this.pos);
         if (e < 0) e = s.length;
@@ -175,8 +202,17 @@ export class Parser {
         this.pos = Math.min(e + 1, s.length);
         if (line.endsWith('\r')) line = line.slice(0, -1);
         if (h.strip) line = line.replace(/^\t+/, '');
-        if (line === h.delim) break;
+        if (line === h.delim) {
+          closed = true;
+          break;
+        }
         lines.push(line);
+      }
+      if (!closed) {
+        this.warnings.push({
+          line: this.lineAt(this.pos),
+          msg: `warning: here-document at line ${h.line} delimited by end-of-file (wanted \`${h.delim}')`,
+        });
       }
       h.r.heredoc!.body = lines.length ? lines.join('\n') + '\n' : '';
     }
@@ -212,7 +248,7 @@ export class Parser {
         this.pos += 2;
         continue;
       }
-      if (c === "'") {
+      if (c === "'" && !this.sqLiteral) {
         flush();
         const end = s.indexOf("'", this.pos + 1);
         if (end < 0) throw this.err("unexpected EOF while looking for matching `''");
@@ -242,11 +278,33 @@ export class Parser {
         parts.push(this.readBacktick());
         continue;
       }
+      if ('?*+@!'.includes(c) && s[this.pos + 1] === '(') {
+        // extglob-Muster wie +(…) bleibt Teil des Wortes
+        const e = this.extglobEnd(this.pos + 1);
+        if (e > 0) {
+          lit += s.slice(this.pos, e + 1);
+          this.pos = e + 1;
+          continue;
+        }
+      }
       lit += c;
       this.pos++;
     }
     flush();
     return { parts, raw: s.slice(start, this.pos) };
+  }
+
+  private extglobEnd(i: number): number {
+    const s = this.src;
+    let depth = 0;
+    for (let j = i; j < s.length; j++) {
+      const c = s[j];
+      if (c === '\\') j++;
+      else if (c === '\n') return -1;
+      else if (c === '(') depth++;
+      else if (c === ')' && --depth === 0) return j;
+    }
+    return -1;
   }
 
   /** Inhalt in doppelten Anführungszeichen (term='"') bzw. Here-Doc/Template (term=null). */
@@ -437,14 +495,25 @@ export class Parser {
     return new Parser(raw, 0, this.lineAt(this.pos) - 1).readDq(null, heredoc);
   }
 
-  private argWord(raw: string): Word {
+  private argWord(raw: string, sqLiteral = false): Word {
     const p = new Parser(raw, 0, this.lineAt(this.pos) - 1);
     p.dqDepth = this.dqDepth;
+    p.sqLiteral = sqLiteral;
     return p.readWordParts(() => false);
   }
 
   private parseParam(c: string): ParamExp {
-    const bad = () => this.err(`\${${c}}: bad substitution`);
+    try {
+      return this.parseParamInner(c);
+    } catch (e) {
+      // wie Bash: "bad substitution" ist ein Laufzeitfehler der Expansion, kein Syntaxfehler
+      if (e instanceof BadSubst) return { name: '', bad: c };
+      throw e;
+    }
+  }
+
+  private parseParamInner(c: string): ParamExp {
+    const bad = () => new BadSubst();
     if (/^(\d+|[#?$!@*-])$/.test(c)) return { name: c };
     let i = 0;
     let op: ParamExp['op'];
@@ -456,6 +525,8 @@ export class Parser {
       i = 1;
     }
     const rest = c.slice(i);
+    const pm = op === 'indirect' ? /^([A-Za-z_]\w*)([*@])$/.exec(rest) : null;
+    if (pm) return { name: pm[1], op: 'names', index: pm[2] as '*' | '@' };
     const m = /^[A-Za-z_]\w*/.exec(rest) ?? /^\d+/.exec(rest) ?? /^[@*#?$!-]/.exec(rest);
     if (!m) throw bad();
     const p: ParamExp = { name: m[0] };
@@ -480,7 +551,7 @@ export class Parser {
     let mm: RegExpExecArray | null;
     let mod: ParamMod;
     if ((mm = /^(:?)([-=+?])/.exec(r))) {
-      mod = { kind: mm[2] as '-', colon: mm[1] === ':', arg: this.argWord(r.slice(mm[0].length)) };
+      mod = { kind: mm[2] as '-', colon: mm[1] === ':', arg: this.argWord(r.slice(mm[0].length), this.dqDepth > 0) };
     } else if ((mm = /^(##|#|%%|%)/.exec(r))) {
       mod = { kind: mm[1] as '#', arg: this.argWord(r.slice(mm[0].length)) };
     } else if ((mm = /^(\/\/|\/#|\/%|\/)/.exec(r))) {
@@ -626,6 +697,16 @@ export class Parser {
 
   private parsePipeline(): Node {
     let neg = false;
+    let time = false;
+    if (kw(this.peek()) === 'time') {
+      this.next();
+      time = true;
+      if (kw(this.peek()) === '-p') this.next();
+      const n = this.peek();
+      if (n.k === 'nl' || n.k === 'eof' || (n.k === 'op' && (n.v === ';' || n.v === '&' || n.v === '&&' || n.v === '||'))) {
+        return { t: 'pipeline', neg, cmds: [], time };
+      }
+    }
     while (kw(this.peek()) === '!') {
       this.next();
       neg = !neg;
@@ -642,8 +723,8 @@ export class Parser {
       this.skipNl();
       cmds.push(this.parseCommand());
     }
-    if (cmds.length === 1 && !neg) return cmds[0];
-    return { t: 'pipeline', neg, cmds };
+    if (cmds.length === 1 && !neg && !time) return cmds[0];
+    return time ? { t: 'pipeline', neg, cmds, time } : { t: 'pipeline', neg, cmds };
   }
 
   private skipNl(): void {
@@ -677,7 +758,7 @@ export class Parser {
     if (op.v === '<<' || op.v === '<<-') {
       const quoted = t.w.parts.some((p) => p.t !== 'lit');
       r.heredoc = { body: '', quoted };
-      this.heredocs.push({ r, delim: literalText(t.w.parts), strip: op.v === '<<-' });
+      this.heredocs.push({ r, delim: literalText(t.w.parts), strip: op.v === '<<-', line: this.lineAt(op.pos) });
     }
     return r;
   }
@@ -715,6 +796,8 @@ export class Parser {
       }
       case 'for':
         return this.withRedirs(this.parseFor(line));
+      case 'select':
+        return this.withRedirs(this.parseFor(line, true));
       case 'case':
         return this.withRedirs(this.parseCase(line));
       case 'function': {
@@ -756,9 +839,10 @@ export class Parser {
 
   private parseFuncBody(name: string, line: number): Node {
     this.skipNl();
+    const start = this.peek().pos;
     const body = this.parseCommand();
     if (body.t === 'simple' || body.t === 'func') throw this.err(`syntax error near unexpected token \`${name}'`);
-    return { t: 'func', name, body, line };
+    return { t: 'func', name, body, line, src: this.src.slice(start, this.lastEnd) };
   }
 
   private parseIf(): Node {
@@ -786,10 +870,10 @@ export class Parser {
     }
   }
 
-  private parseFor(line: number): Node {
+  private parseFor(line: number, select = false): Node {
     this.next();
     const p = this.peek();
-    if (p.k === 'op' && p.v === '((') {
+    if (!select && p.k === 'op' && p.v === '((') {
       this.next();
       const raw = this.readArithBody();
       const parts = splitAll(raw, ';');
@@ -829,7 +913,7 @@ export class Parser {
     this.expectKw('do');
     const body = this.nonEmpty(this.parseList());
     this.expectKw('done');
-    return { t: 'for', name: nt.w.raw, words, body, redirs: [], line };
+    return select ? { t: 'for', name: nt.w.raw, words, body, redirs: [], line, select } : { t: 'for', name: nt.w.raw, words, body, redirs: [], line };
   }
 
   private parseCase(line: number): Node {

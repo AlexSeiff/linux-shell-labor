@@ -5,6 +5,7 @@ export type WordPart =
   | { t: 'dq'; parts: WordPart[] }
   | { t: 'param'; p: ParamExp }
   | { t: 'cmd'; node: ListNode }
+  | { t: 'procsub'; dir: '<' | '>'; node: ListNode }
   | { t: 'arith'; parts: WordPart[]; raw: string };
 
 export interface Word {
@@ -24,8 +25,10 @@ export type ParamMod =
 export interface ParamExp {
   name: string;
   index?: WordPart[] | '@' | '*';
-  op?: 'len' | 'keys' | 'indirect';
+  op?: 'len' | 'keys' | 'indirect' | 'names';
   mod?: ParamMod;
+  /** Ungültiger Inhalt von ${…}: Fehler "bad substitution" erst bei der Expansion. */
+  bad?: string;
 }
 
 export interface Redir {
@@ -64,16 +67,16 @@ export interface CaseItem {
 
 export type Node =
   | { t: 'simple'; line: number; assigns: Assign[]; words: Word[]; redirs: Redir[] }
-  | { t: 'pipeline'; neg: boolean; cmds: Node[] }
+  | { t: 'pipeline'; neg: boolean; cmds: Node[]; time?: boolean }
   | { t: 'andor'; first: Node; rest: { op: '&&' | '||'; node: Node }[] }
   | ListNode
   | { t: 'group'; body: ListNode; redirs: Redir[] }
   | { t: 'subshell'; body: ListNode; redirs: Redir[] }
   | { t: 'if'; clauses: { cond: ListNode; body: ListNode }[]; else?: ListNode; redirs: Redir[] }
   | { t: 'loop'; until: boolean; cond: ListNode; body: ListNode; redirs: Redir[] }
-  | { t: 'for'; name: string; words: Word[] | null; body: ListNode; redirs: Redir[]; line: number }
+  | { t: 'for'; name: string; words: Word[] | null; body: ListNode; redirs: Redir[]; line: number; select?: boolean }
   | { t: 'cfor'; init: WordPart[]; cond: WordPart[]; step: WordPart[]; body: ListNode; redirs: Redir[]; line: number }
   | { t: 'case'; word: Word; items: CaseItem[]; redirs: Redir[]; line: number }
-  | { t: 'func'; name: string; body: Node; line: number }
+  | { t: 'func'; name: string; body: Node; line: number; src?: string }
   | { t: 'arith'; parts: WordPart[]; raw: string; line: number; redirs: Redir[] }
   | { t: 'cond'; expr: CondExpr; line: number; redirs: Redir[] };

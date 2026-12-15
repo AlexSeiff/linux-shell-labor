@@ -67,7 +67,16 @@ export const KEYWORDS = new Set([
 function traceQuote(s: string): string {
   if (s === '') return "''";
   if (/^[\w@%+=:,./-]+$/.test(s)) return s;
+  if (/[\x00-\x1f\x7f]/.test(s)) {
+    const esc: Record<string, string> = { '\t': '\\t', '\n': '\\n', '\r': '\\r', '\x1b': '\\E', '\x07': '\\a', '\b': '\\b', '\f': '\\f', '\v': '\\v', "'": "\\'", '\\': '\\\\' };
+    return "$'" + s.replace(/[\x00-\x1f\x7f'\\]/g, (c) => esc[c] ?? '\\' + c.charCodeAt(0).toString(8).padStart(3, '0')) + "'";
+  }
   return "'" + s.replace(/'/g, "'\\''") + "'";
+}
+
+/** Wert einer Zuweisung in der set -x-Ausgabe (leer bleibt leer). */
+function traceValue(s: string): string {
+  return s === '' ? '' : traceQuote(s);
 }
 
 function cloneVar(v: Var): Var {
@@ -81,6 +90,22 @@ function cloneScope(m: Map<string, Var>): Map<string, Var> {
 }
 
 const heredocCache = new WeakMap<Redir, WordPart[]>();
+/** Quelltext von Funktionskörpern (für declare -f / type). */
+export const FUNC_SRC = new WeakMap<Node, string>();
+
+/** Funktionsdefinition ungefähr so, wie Bash sie mit declare -f ausgibt. */
+export function formatFunction(name: string, body: Node | undefined): string {
+  const src = body ? FUNC_SRC.get(body)?.trim() : undefined;
+  if (src === undefined) return `${name} () \n{ \n    :\n}\n`;
+  if (!(src.startsWith('{') && src.endsWith('}'))) return `${name} () \n${src}\n`;
+  const lines = src
+    .slice(1, -1)
+    .split('\n')
+    .map((l) => l.replace(/\s+$/, ''))
+    .filter((l) => l.trim());
+  const ind = Math.min(...lines.map((l) => /^\s*/.exec(l)![0].length));
+  return `${name} () \n{ \n${lines.map((l) => '    ' + l.slice(ind).replace(/\s*;$/, '')).join('\n')}\n}\n`;
+}
 
 export class Interp implements ArithHost {
   globals = new Map<string, Var>();
@@ -107,6 +132,13 @@ export class Interp implements ArithHost {
   pipestatus: number[] = [0];
   getoptsSub = 0;
   lastSubStatus: number | null = null;
+  procSubs: { path: string; dir: '<' | '>'; node: ListNode; io: IO }[] = [];
+  aliases = new Map<string, string>();
+  private aliasActive = new Set<string>();
+  /** Mit shopt -s gesetzte Optionen. */
+  shopt = new Set<string>();
+  private inErrTrap = false;
+  traceDepth = 0;
   io: IO;
 
   constructor(
@@ -126,6 +158,11 @@ export class Interp implements ArithHost {
   abs(p: string): string {
     if (p === '~' || p.startsWith('~/')) p = (this.getScalar('HOME') ?? HOME) + p.slice(1);
     return this.fs.resolve(p, this.cwd);
+  }
+
+  /** Präfix der set -x-Ausgabe: + je Verschachtelungsebene (Befehlsersetzung). */
+  ps4(): string {
+    return '+'.repeat(this.traceDepth + 1) + ' ';
   }
 
   errPrefix(): string {
@@ -192,6 +229,8 @@ export class Interp implements ArithHost {
         return this.funcNames.length ? this.funcNames[this.funcNames.length - 1] : undefined;
       case 'PIPESTATUS':
         return String(this.pipestatus[0]);
+      case 'BASH_SOURCE':
+        return this.arrayValues(name)[0];
     }
     const v = this.findVar(name);
     if (!v) return undefined;
@@ -214,6 +253,7 @@ export class Interp implements ArithHost {
   arrayValues(name: string): string[] {
     if (name === 'FUNCNAME') return [...this.funcNames].reverse();
     if (name === 'PIPESTATUS') return this.pipestatus.map(String);
+    if (name === 'BASH_SOURCE') return this.interactive && this.sourceDepth === 0 ? [] : [this.scriptName];
     const v = this.findVar(name);
     if (!v) return [];
     if (v.arr) return this.sortedKeys(v).map((k) => v.arr!.get(k)!);
@@ -243,7 +283,7 @@ export class Interp implements ArithHost {
   }
 
   getElemT(name: string, tpl: WordPart[]): string | undefined {
-    if (name === 'FUNCNAME' || name === 'PIPESTATUS' || name === 'BASH_REMATCH' || this.findVar(name)) {
+    if (name === 'FUNCNAME' || name === 'PIPESTATUS' || name === 'BASH_SOURCE' || name === 'BASH_REMATCH' || this.findVar(name)) {
       const key = this.indexKey(name, tpl);
       return this.getElem(name, key);
     }
@@ -252,7 +292,7 @@ export class Interp implements ArithHost {
   }
 
   getElem(name: string, key: string): string | undefined {
-    if (name === 'FUNCNAME' || name === 'PIPESTATUS') return this.arrayValues(name)[Number(key)];
+    if (name === 'FUNCNAME' || name === 'PIPESTATUS' || name === 'BASH_SOURCE') return this.arrayValues(name)[Number(key)];
     const v = this.findVar(name);
     if (!v) return undefined;
     if (v.arr) return v.arr.get(key);
@@ -379,12 +419,12 @@ export class Interp implements ArithHost {
   }
 
   /** (( )) und let – Fehler liefern Status 1 statt Abbruch. */
-  arithCommand(expr: string, io: IO): number | null {
+  arithCommand(expr: string, io: IO, label = '(('): number | null {
     try {
       return evalArith(expr, this);
     } catch (e) {
       if (e instanceof ArithError) {
-        this.error(io, `${expr.trim()}: ${e.message}`);
+        this.error(io, `${label}: ${expr.trim()}: ${e.message}`);
         return null;
       }
       if (e instanceof VarError) {
@@ -417,6 +457,9 @@ export class Interp implements ArithHost {
     c.globals = cloneScope(this.globals);
     c.scopes = this.scopes.map(cloneScope);
     c.funcs = new Map(this.funcs);
+    c.aliases = new Map(this.aliases);
+    c.shopt = new Set(this.shopt);
+    c.traceDepth = this.traceDepth;
     c.cwd = this.cwd;
     c.opts = { ...this.opts };
     c.params = [...this.params];
@@ -480,6 +523,11 @@ export class Interp implements ArithHost {
         }
         throw e;
       }
+      for (const w of p.warnings) {
+        this.line = w.line;
+        this.error(io, w.msg);
+      }
+      p.warnings = [];
       if (!items) break;
       try {
         this.runItems(items, io);
@@ -526,7 +574,8 @@ export class Interp implements ArithHost {
       list = new Parser(src, 0, this.line - 1).parseAll();
     } catch (e) {
       if (e instanceof ShellSyntaxError) {
-        this.error(io, e.message);
+        const prefix = this.interactive && this.sourceDepth === 0 ? 'bash' : this.scriptName;
+        io.err.write(`${prefix}: eval: line ${e.line}: ${e.message}\n`);
         return 2;
       }
       throw e;
@@ -540,7 +589,19 @@ export class Interp implements ArithHost {
     for (const it of items) {
       st = this.runAndOr(it, io);
       this.status = st;
-      if (st !== 0 && this.opts.e && this.suppress === 0 && !this.lastExempt) throw new ExitSignal(st);
+      if (st !== 0 && this.suppress === 0 && !this.lastExempt) {
+        const errTrap = this.traps.get('ERR');
+        if (errTrap && !this.inErrTrap && !this.funcNames.length) {
+          this.inErrTrap = true;
+          try {
+            this.evalString(errTrap, io);
+          } finally {
+            this.inErrTrap = false;
+            this.status = st;
+          }
+        }
+        if (this.opts.e) throw new ExitSignal(st);
+      }
     }
     return st;
   }
@@ -580,6 +641,7 @@ export class Interp implements ArithHost {
 
   run(node: Node, io: IO): number {
     const prevIO = this.io;
+    const procSubs = this.procSubs.length;
     this.io = io;
     try {
       return this.runNode(node, io);
@@ -595,6 +657,7 @@ export class Interp implements ArithHost {
       throw e;
     } finally {
       this.io = prevIO;
+      if (this.procSubs.length > procSubs) this.finishProcSubs(procSubs);
     }
   }
 
@@ -683,11 +746,13 @@ export class Interp implements ArithHost {
         return this.withRedirs(node.redirs, io, (io2) => {
           this.line = node.line;
           const words = node.words ? expandWords(this, node.words) : [...this.params];
+          if (node.select) return this.runSelect(node.name, words, node.body, io2);
           let st = 0;
           this.loopDepth++;
           try {
             for (const w of words) {
               this.tick();
+              if (this.opts.x) io2.err.write(`${this.ps4()}for ${node.name} in ${words.map(traceQuote).join(' ')}\n`);
               try {
                 this.setVar(node.name, w);
               } catch (e) {
@@ -740,7 +805,8 @@ export class Interp implements ArithHost {
           let st = 0;
           for (let i = 0; i < node.items.length; i++) {
             const it = node.items[i];
-            if (!it.pats.some((p) => globMatch(expandPattern(this, p), w))) continue;
+            const nocase = this.shopt.has('nocasematch');
+            if (!it.pats.some((p) => globMatch(expandPattern(this, p), w, nocase))) continue;
             let j = i;
             st = this.runItems(node.items[j].body.items, io2);
             while (node.items[j].term === ';&' && j + 1 < node.items.length) {
@@ -757,12 +823,13 @@ export class Interp implements ArithHost {
         });
       case 'func':
         this.funcs.set(node.name, node.body);
+        if (node.src !== undefined) FUNC_SRC.set(node.body, node.src);
         return 0;
       case 'arith':
         return this.withRedirs(node.redirs, io, (io2) => {
           this.line = node.line;
           const expr = expandTemplate(this, node.parts);
-          if (this.opts.x) io2.err.write(`+ ((${expr}))\n`);
+          if (this.opts.x) io2.err.write(`${this.ps4()}((${expr}))\n`);
           const v = this.arithCommand(expr, io2);
           if (v === null) return 1;
           return v !== 0 ? 0 : 1;
@@ -783,6 +850,47 @@ export class Interp implements ArithHost {
     }
   }
 
+  /** select name in …: Menü auf stderr, Auswahl von stdin. */
+  private runSelect(name: string, words: string[], body: ListNode, io: IO): number {
+    if (!words.length) return 0;
+    let st = 0;
+    let menu = true;
+    this.loopDepth++;
+    try {
+      for (;;) {
+        this.tick();
+        if (menu) io.err.write(words.map((w, i) => `${i + 1}) ${w}\n`).join(''));
+        io.err.write(this.getScalar('PS3') ?? '#? ');
+        const r = io.in.readUntil('\n');
+        if (!r) {
+          io.err.write('\n');
+          return st;
+        }
+        const reply = r.text;
+        this.setVar('REPLY', reply);
+        const t = reply.trim();
+        if (t === '') {
+          menu = true;
+          continue;
+        }
+        menu = false;
+        const n = /^\d+$/.test(t) ? Number(t) : 0;
+        this.setVar(name, n >= 1 && n <= words.length ? words[n - 1] : '');
+        const res = this.loopBody(body, io);
+        if (res === 'break') return 0;
+        st = res;
+      }
+    } catch (e) {
+      if (e instanceof VarError) {
+        this.error(io, e.message);
+        return 1;
+      }
+      throw e;
+    } finally {
+      this.loopDepth--;
+    }
+  }
+
   private subshellCatch(e: unknown, sub: Interp): number {
     if (e instanceof ExitSignal || e instanceof FatalError) return e.code;
     if (e instanceof ReturnSignal) return e.code;
@@ -791,17 +899,24 @@ export class Interp implements ArithHost {
   }
 
   private runPipeline(node: Extract<Node, { t: 'pipeline' }>, io: IO): number {
+    if (node.time) {
+      const st = this.runPipeline({ ...node, time: false }, io);
+      io.err.write('\nreal\t0m0.001s\nuser\t0m0.000s\nsys\t0m0.000s\n');
+      return st;
+    }
     if (node.neg) this.suppress++;
     let st: number;
     try {
-      if (node.cmds.length === 1) st = this.run(node.cmds[0], io);
+      if (node.cmds.length === 0) st = 0;
+      else if (node.cmds.length === 1) st = this.run(node.cmds[0], io);
       else {
         let input = io.in;
         const statuses: number[] = [];
         node.cmds.forEach((cmd, i) => {
           const last = i === node.cmds.length - 1;
           const sink = last ? io.out : new StringSink(false);
-          const sub = this.fork();
+          // shopt -s lastpipe (nur ohne Job-Control, also in Skripten): letztes Glied in der aktuellen Shell
+          const sub = last && !this.interactive && this.shopt.has('lastpipe') ? this : this.fork();
           let s: number;
           try {
             s = sub.run(cmd, { in: input, out: sink, err: io.err });
@@ -821,6 +936,47 @@ export class Interp implements ArithHost {
     return node.neg ? (st === 0 ? 1 : 0) : st;
   }
 
+  /** <(…) / >(…): Ausgabe bzw. Eingabe über eine temporäre Datei /dev/fd/N. */
+  processSubst(dir: '<' | '>', node: ListNode): string {
+    const path = `/dev/fd/${63 - this.procSubs.length}`;
+    this.fs.mkdir('/dev/fd', true);
+    let content = '';
+    if (dir === '<') {
+      const sink = new StringSink(false);
+      const sub = this.fork();
+      try {
+        sub.runItems(node.items, { in: new Input(''), out: sink, err: this.io.err });
+      } catch (e) {
+        this.subshellCatch(e, sub);
+      }
+      content = sink.text();
+    }
+    this.fs.write(path, content);
+    this.procSubs.push({ path, dir, node, io: this.io });
+    return path;
+  }
+
+  /** Räumt Prozessersetzungen ab Index `from` auf (führt >(…)-Befehle aus). */
+  private finishProcSubs(from: number): void {
+    while (this.procSubs.length > from) {
+      const ps = this.procSubs.pop()!;
+      const data = this.fs.isFile(ps.path) ? this.fs.read(ps.path) : '';
+      try {
+        this.fs.remove(ps.path);
+      } catch {
+        // bereits entfernt
+      }
+      if (ps.dir === '>') {
+        const sub = this.fork();
+        try {
+          sub.runItems(ps.node.items, { in: new Input(data), out: ps.io.out, err: ps.io.err });
+        } catch (e) {
+          this.subshellCatch(e, sub);
+        }
+      }
+    }
+  }
+
   commandSubst(node: ListNode): string {
     // $(< datei)
     const only = node.items.length === 1 ? node.items[0] : null;
@@ -831,6 +987,7 @@ export class Interp implements ArithHost {
     }
     const sink = new StringSink(false);
     const sub = this.fork();
+    sub.traceDepth++;
     let st: number;
     try {
       st = sub.runItems(node.items, { in: this.io.in, out: sink, err: this.io.err });
@@ -874,6 +1031,9 @@ export class Interp implements ArithHost {
     this.lastSubStatus = null;
     const first = n.words[0];
     const firstLit = first && first.parts.every((p) => p.t === 'lit') ? first.raw : null;
+    if (firstLit && (this.interactive || this.shopt.has('expand_aliases')) && this.aliases.has(firstLit) && !this.aliasActive.has(firstLit)) {
+      return this.runAlias(firstLit, n, io);
+    }
     let argv: string[];
     let decl: DeclArg[] | null = null;
     if (firstLit && DECL_BUILTINS.has(firstLit) && !this.funcs.has(firstLit)) {
@@ -886,7 +1046,10 @@ export class Interp implements ArithHost {
       for (const a of n.assigns) {
         try {
           this.assign(a);
-          if (this.opts.x) io.err.write(`+ ${a.name}${a.append ? '+' : ''}=${traceQuote(a.array ? '(' + this.arrayValues(a.name).join(' ') + ')' : this.getScalar(a.name) ?? '')}\n`);
+          if (this.opts.x) {
+            const shown = a.array ? '(' + this.arrayValues(a.name).map(traceQuote).join(' ') + ')' : traceValue(this.getScalar(a.name) ?? '');
+            io.err.write(`${this.ps4()}${a.name}${a.append ? '+' : ''}=${shown}\n`);
+          }
         } catch (e) {
           if (!(e instanceof VarError)) throw e;
           this.error(io, e.message);
@@ -902,15 +1065,37 @@ export class Interp implements ArithHost {
       const shown = decl
         ? [argv[0], ...decl.map((d) => (typeof d === 'string' ? d : `${d.name}=${d.arr ? '(' + d.arr.join(' ') + ')' : d.value}`))]
         : argv;
-      io.err.write('+ ' + [...prefix.map(([k, v]) => `${k}=${traceQuote(v)}`), ...shown.map(traceQuote)].join(' ') + '\n');
+      io.err.write(this.ps4() + [...prefix.map(([k, v]) => `${k}=${traceValue(v)}`), ...shown.map(traceQuote)].join(' ') + '\n');
     }
     const io2 = this.redirect(n.redirs, io);
     if (!io2) return 1;
+    if (argv.length === 1 && argv[0] === 'exec' && !this.funcs.has('exec')) {
+      // exec ohne Befehl: Umleitungen gelten für den Rest der Shell
+      io.in = io2.in;
+      io.out = io2.out;
+      io.err = io2.err;
+      return 0;
+    }
     if (decl) {
       const d = decl;
       return this.withTemp(prefix, () => runDecl(this, argv[0], d, io2));
     }
     return this.dispatch(argv, io2, prefix);
+  }
+
+  /** Alias im ersten Wort (nur interaktiv, wie Bash): Ersatztext + restliche Argumente. */
+  private runAlias(name: string, n: Extract<Node, { t: 'simple' }>, io: IO): number {
+    const rest = expandWords(this, n.words.slice(1));
+    const src = [this.aliases.get(name)!, ...rest.map(traceQuote)].join(' ');
+    const io2 = this.redirect(n.redirs, io);
+    if (!io2) return 1;
+    const prefix: [string, string][] = n.assigns.map((a) => [a.name, a.value ? expandAssignValue(this, a.value) : '']);
+    this.aliasActive.add(name);
+    try {
+      return this.withTemp(prefix, () => this.evalString(src, io2));
+    } finally {
+      this.aliasActive.delete(name);
+    }
   }
 
   withTemp(prefix: [string, string][], fn: () => number): number {
@@ -1009,7 +1194,10 @@ export class Interp implements ArithHost {
     const node = this.fs.lookup(abs);
     if (typeof node === 'string') {
       const base = abs.slice(abs.lastIndexOf('/') + 1);
-      if ((abs === '/usr/bin/' + base || abs === '/bin/' + base) && COMMANDS[base]) return this.runCmd(COMMANDS[base], argv, io);
+      if (abs === '/usr/bin/' + base || abs === '/bin/' + base) {
+        if (COMMANDS[base]) return this.runCmd(COMMANDS[base], argv, io);
+        if (ALSO_IN_BIN.has(base)) return this.dispatch([base, ...argv.slice(1)], io, [], true);
+      }
       this.error(io, `${path}: ${node === 'ENOTDIR' ? 'Not a directory' : 'No such file or directory'}`);
       return node === 'ENOTDIR' ? 126 : 127;
     }
@@ -1221,6 +1409,10 @@ export class Interp implements ArithHost {
     }
   }
 
+  private traceCond(text: string): void {
+    if (this.opts.x) this.io.err.write(`${this.ps4()}[[ ${text} ]]\n`);
+  }
+
   private evalCond(e: CondExpr): boolean {
     switch (e.k) {
       case 'and':
@@ -1229,10 +1421,14 @@ export class Interp implements ArithHost {
         return this.evalCond(e.a) || this.evalCond(e.b);
       case 'not':
         return !this.evalCond(e.e);
-      case 'word':
-        return expandString(this, e.w) !== '';
+      case 'word': {
+        const s = expandString(this, e.w);
+        this.traceCond(`-n ${traceQuote(s)}`);
+        return s !== '';
+      }
       case 'un': {
         const s = expandString(this, e.w);
+        this.traceCond(`${e.op} ${traceQuote(s)}`);
         if (e.op === '-z') return s === '';
         if (e.op === '-n') return s !== '';
         if (e.op === '-v') return this.isSet(s);
@@ -1244,14 +1440,18 @@ export class Interp implements ArithHost {
         switch (e.op) {
           case '==':
           case '=':
-            return globMatch(expandPattern(this, e.r), l);
-          case '!=':
-            return !globMatch(expandPattern(this, e.r), l);
+          case '!=': {
+            const pat = expandPattern(this, e.r);
+            this.traceCond(`${traceQuote(l)} ${e.op} ${pat}`);
+            return globMatch(pat, l, this.shopt.has('nocasematch')) === (e.op !== '!=');
+          }
           case '=~': {
-            const src = posixToJs(expandRegex(this, e.r), true);
+            const rx = expandRegex(this, e.r);
+            this.traceCond(`${traceQuote(l)} =~ ${rx}`);
+            const src = posixToJs(rx, true);
             let re: RegExp;
             try {
-              re = new RegExp(src);
+              re = new RegExp(src, this.shopt.has('nocasematch') ? 'i' : '');
             } catch {
               throw new CondError(`${src}: invalid regular expression`);
             }
@@ -1263,22 +1463,26 @@ export class Interp implements ArithHost {
             this.globals.set('BASH_REMATCH', v);
             return !!m;
           }
+        }
+        const r = expandString(this, e.r);
+        this.traceCond(`${traceQuote(l)} ${e.op} ${traceQuote(r)}`);
+        switch (e.op) {
           case '<':
-            return l < expandString(this, e.r);
+            return l < r;
           case '>':
-            return l > expandString(this, e.r);
+            return l > r;
           case '-nt':
           case '-ot': {
             const a = this.fs.node(this.abs(l));
-            const b = this.fs.node(this.abs(expandString(this, e.r)));
+            const b = this.fs.node(this.abs(r));
             if (e.op === '-nt') return !!a && (!b || a.mtime > b.mtime);
             return !!b && (!a || a.mtime < b.mtime);
           }
           case '-ef':
-            return this.abs(l) === this.abs(expandString(this, e.r));
+            return this.abs(l) === this.abs(r);
         }
         const a = this.condInt(l);
-        const b = this.condInt(expandString(this, e.r));
+        const b = this.condInt(r);
         switch (e.op) {
           case '-eq':
             return a === b;

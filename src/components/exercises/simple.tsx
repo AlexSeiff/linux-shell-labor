@@ -12,7 +12,7 @@ export function Feedback({ fb }: { fb: Fb }) {
   return (
     <div className={`feedback ${fb.tone} ${fb.tone === 'ok' ? 'pop' : 'shake'}`} role="status">
       <span className="fi">{icon}</span>
-      <span>{fb.text}</span>
+      <span><MdInline text={fb.text} /></span>
     </div>
   );
 }

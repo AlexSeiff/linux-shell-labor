@@ -90,10 +90,11 @@ kbd {
 
 .page { max-width: 1180px; margin: 0 auto; padding: 32px 24px 120px; }
 .lesson-toggle { display: none; }
+.progress-tools { display: flex; gap: 10px; flex-wrap: wrap; }
 .unit-layout > main, .lab-grid > *, .lesson-body > *, .ex-body > * { min-width: 0; }
 .fstree { overflow-x: auto; }
 .text-block, .md, .ex-prompt { overflow-wrap: anywhere; }
-.md code { white-space: normal; }
+.md code { white-space: normal; overflow-wrap: break-word; }
 .trace-controls { flex-wrap: wrap; }
 .term-bar .title { overflow-wrap: anywhere; min-width: 0; }
 .term-bar .actions { flex-shrink: 0; }
@@ -334,7 +335,8 @@ tr:last-child td { border-bottom: 0; }
 
 /* Diagramme */
 .diagram { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
-.diagram svg { display: block; width: 100%; height: auto; }
+.diagram { overflow-x: auto; }
+.diagram svg { display: block; width: 100%; min-width: 540px; height: auto; }
 .diagram figcaption { color: var(--muted); font-size: 14px; margin-top: 10px; text-align: center; }
 figure { margin: 0; }
 

@@ -1,7 +1,7 @@
 import { formatOnce, processEscapes, type FormatConv } from './commands/format';
 import { canAccess } from './fs';
 import type { Interp, Var } from './interpreter';
-import { KEYWORDS, VarError } from './interpreter';
+import { formatFunction, KEYWORDS, VarError } from './interpreter';
 import { BreakSignal, ContinueSignal, ExitSignal, ReturnSignal, type IO } from './io';
 
 export type Builtin = (sh: Interp, args: string[], io: IO, name: string) => number;
@@ -300,7 +300,7 @@ export function runDecl(sh: Interp, name: string, args: DeclArg[], io: IO): numb
         status = 1;
         continue;
       }
-      io.out.write(opts.has('F') ? `declare -f ${n}\n` : `${n} () { … }\n`);
+      io.out.write(opts.has('F') ? `declare -f ${n}\n` : formatFunction(n, sh.funcs.get(n)));
     }
     return status;
   }
@@ -335,14 +335,20 @@ export function runDecl(sh: Interp, name: string, args: DeclArg[], io: IO): numb
       status = 1;
       continue;
     }
-    if (isExport && unopts.has('n')) {
+    if (isExport && opts.has('n')) {
       const v = sh.findVar(it.name);
       if (v) v.exported = false;
       continue;
     }
+    const outer = sh.findVar(it.name);
+    if (local && outer?.readonly) {
+      err(sh, io, name, `${it.name}: readonly variable`);
+      status = 1;
+      continue;
+    }
     const v = declTarget(sh, it.name, local);
     if (v.readonly && (it.value !== undefined || it.arr)) {
-      sh.error(io, `${it.name}: readonly variable`);
+      err(sh, io, name, `${it.name}: readonly variable`);
       status = 1;
       continue;
     }
@@ -476,7 +482,7 @@ const letB: Builtin = (sh, args, io, name) => {
   }
   let v = 0;
   for (const a of args) {
-    const r = sh.arithCommand(a, io);
+    const r = sh.arithCommand(a, io, name);
     if (r === null) return 1;
     v = r;
   }
@@ -882,6 +888,7 @@ const source: Builtin = (sh, args, io, name) => {
     err(sh, io, name, 'filename argument required');
     return 2;
   }
+  if (args[0] === '/dev/null') return 0;
   const path = findSourceFile(sh, args[0]);
   const node = path ? sh.fs.node(path) : undefined;
   if (!node) {
@@ -988,7 +995,8 @@ const bash: Builtin = (sh, args, io, name) => {
 
 // ---------- Info ----------
 
-function typeOf(sh: Interp, n: string): { kind: 'keyword' | 'function' | 'builtin' | 'file'; path?: string } | null {
+function typeOf(sh: Interp, n: string): { kind: 'alias' | 'keyword' | 'function' | 'builtin' | 'file'; path?: string } | null {
+  if ((sh.interactive || sh.shopt.has('expand_aliases')) && sh.aliases.has(n)) return { kind: 'alias', path: sh.aliases.get(n) };
   if (KEYWORDS.has(n)) return { kind: 'keyword' };
   if (sh.funcs.has(n)) return { kind: 'function' };
   if (BUILTINS[n]) return { kind: 'builtin' };
@@ -1020,8 +1028,9 @@ const type: Builtin = (sh, args, io, name) => {
     if (tOnly) io.out.write(t.kind + '\n');
     else if (pOnly) {
       if (t.kind === 'file') io.out.write(t.path + '\n');
-    } else if (t.kind === 'keyword') io.out.write(`${a} is a shell keyword\n`);
-    else if (t.kind === 'function') io.out.write(`${a} is a function\n`);
+    } else if (t.kind === 'alias') io.out.write(`${a} is aliased to \`${t.path}'\n`);
+    else if (t.kind === 'keyword') io.out.write(`${a} is a shell keyword\n`);
+    else if (t.kind === 'function') io.out.write(`${a} is a function\n` + formatFunction(a, sh.funcs.get(a)));
     else if (t.kind === 'builtin') io.out.write(`${a} is a shell builtin\n`);
     else io.out.write(`${a} is ${t.path}\n`);
   }
@@ -1050,8 +1059,9 @@ const command: Builtin = (sh, args, io) => {
         status = 1;
         continue;
       }
-      if (mode === 'v') io.out.write((t.kind === 'file' ? t.path : n) + '\n');
-      else io.out.write(t.kind === 'file' ? `${n} is ${t.path}\n` : `${n} is a shell ${t.kind === 'function' ? 'function' : t.kind}\n`);
+      if (t.kind === 'alias') io.out.write(mode === 'v' ? `alias ${n}='${t.path}'\n` : `${n} is aliased to \`${t.path}'\n`);
+      else if (mode === 'v') io.out.write((t.kind === 'file' ? t.path : n) + '\n');
+      else io.out.write(t.kind === 'file' ? `${n} is ${t.path}\n` : t.kind === 'function' ? `${n} is a function\n` + formatFunction(n, sh.funcs.get(n)) : `${n} is a shell ${t.kind}\n`);
     }
     return status;
   }
@@ -1076,9 +1086,10 @@ const HELP = `Übungs-Shell (Bash-Teilmenge) – verfügbare Befehle:
 Shell-Befehle:  cd pwd echo printf read export unset local declare readonly
                 set shift source . eval exit return break continue test [ [[ ]]
                 let getopts mapfile readarray trap type command history help
+                alias unalias exec kill umask shopt time select
 Programme:      ls cat mkdir rmdir touch rm cp mv chmod find grep sed awk cut
                 sort uniq wc head tail tr tee rev seq date sleep basename dirname
-                whoami hostname id uname env printenv which xargs clear bash sh
+                nl paste whoami hostname id uname env printenv which xargs clear bash sh
 Syntax:         Variablen, Arrays, if/elif/else, for, while, until, case, Funktionen,
                 Pipes |, Umleitungen > >> < 2> &> <<EOF <<<, $(…), $((…)), Globs * ? [ ]
 `;
@@ -1113,6 +1124,116 @@ const trap: Builtin = (sh, args, io, name) => {
 
 const noop: Builtin = () => 0;
 
+const kill: Builtin = (sh, args, io, name) => {
+  if (args[0] === '-l' || args[0] === '-L') {
+    io.out.write(' 1) SIGHUP\t 2) SIGINT\t 3) SIGQUIT\t 9) SIGKILL\t15) SIGTERM\n');
+    return 0;
+  }
+  const targets = args.filter((a, i) => !(a.startsWith('-') && i === 0) && !(i === 1 && args[0] === '-s'));
+  if (!targets.length) {
+    err(sh, io, name, 'usage: kill [-s sigspec | -n signum | -sigspec] pid | jobspec ... or kill -l [sigspec]');
+    return 2;
+  }
+  let status = 0;
+  for (const t of targets) {
+    if (/^-?\d+$/.test(t)) err(sh, io, name, `(${t}) - No such process`);
+    else if (t.startsWith('%')) err(sh, io, name, `${t}: no such job`);
+    else err(sh, io, name, `${t}: arguments must be process or job IDs`);
+    status = 1;
+  }
+  return status;
+};
+
+const umask: Builtin = (sh, args, io, name) => {
+  if (!args.length) {
+    io.out.write('0022\n');
+    return 0;
+  }
+  if (args[0] === '-S') {
+    io.out.write('u=rwx,g=rx,o=rx\n');
+    return 0;
+  }
+  if (!/^[0-7]{1,4}$/.test(args[0])) {
+    err(sh, io, name, `${args[0]}: octal number out of range`);
+    return 1;
+  }
+  return 0;
+};
+
+/** exec mit Befehl: Befehl ausführen, danach endet die Shell. (Ohne Befehl: siehe Interp.runSimple.) */
+const exec: Builtin = (sh, args, io) => {
+  if (!args.length) return 0;
+  throw new ExitSignal(sh.dispatch(args, io, [], true));
+};
+
+const SHOPT_NAMES = ['dotglob', 'expand_aliases', 'extglob', 'failglob', 'globstar', 'lastpipe', 'nocaseglob', 'nocasematch', 'nullglob'];
+
+const shopt: Builtin = (sh, args, io, name) => {
+  let mode: 's' | 'u' | 'q' | null = null;
+  const names: string[] = [];
+  for (const a of args) {
+    if (/^-[suqp]+$/.test(a)) {
+      for (const c of a.slice(1)) if (c !== 'p') mode = mode === 'q' ? 'q' : (c as 's' | 'u' | 'q');
+    } else names.push(a);
+  }
+  // extglob ist hier immer aktiv
+  const isOn = (n: string) => n === 'extglob' || sh.shopt.has(n) || (n === 'expand_aliases' && sh.interactive);
+  let status = 0;
+  for (const n of names) {
+    if (!SHOPT_NAMES.includes(n)) {
+      err(sh, io, name, `${n}: invalid shell option name`);
+      status = 1;
+    }
+  }
+  if (status) return status;
+  if (mode === 's' || mode === 'u') {
+    if (!names.length) {
+      for (const n of SHOPT_NAMES) if (isOn(n) === (mode === 's')) io.out.write(`${n.padEnd(15)}\t${mode === 's' ? 'on' : 'off'}\n`);
+      return 0;
+    }
+    for (const n of names) {
+      if (mode === 's') sh.shopt.add(n);
+      else sh.shopt.delete(n);
+    }
+    return 0;
+  }
+  const list = names.length ? names : SHOPT_NAMES;
+  if (mode === 'q') return list.every(isOn) ? 0 : 1;
+  for (const n of list) io.out.write(`${n.padEnd(15)}\t${isOn(n) ? 'on' : 'off'}\n`);
+  return list.every(isOn) ? 0 : 1;
+};
+
+const alias: Builtin = (sh, args, io, name) => {
+  let status = 0;
+  const show = (n: string) => io.out.write(`alias ${n}='${sh.aliases.get(n)!.replace(/'/g, "'\\''")}'\n`);
+  if (!args.length || (args.length === 1 && args[0] === '-p')) {
+    for (const n of [...sh.aliases.keys()].sort()) show(n);
+    return 0;
+  }
+  for (const a of args) {
+    const i = a.indexOf('=');
+    if (i > 0) sh.aliases.set(a.slice(0, i), a.slice(i + 1));
+    else if (sh.aliases.has(a)) show(a);
+    else {
+      err(sh, io, name, `${a}: not found`);
+      status = 1;
+    }
+  }
+  return status;
+};
+
+const unalias: Builtin = (sh, args, io, name) => {
+  let status = 0;
+  for (const a of args) {
+    if (a === '-a') sh.aliases.clear();
+    else if (!sh.aliases.delete(a)) {
+      err(sh, io, name, `${a}: not found`);
+      status = 1;
+    }
+  }
+  return status;
+};
+
 export const BUILTINS: Record<string, Builtin> = {
   echo,
   printf,
@@ -1146,6 +1267,13 @@ export const BUILTINS: Record<string, Builtin> = {
   help,
   trap,
   wait: noop,
+  jobs: noop,
+  kill,
+  umask,
+  exec,
+  alias,
+  unalias,
+  shopt,
   local: (sh, args, io, name) => runDecl(sh, name, args, io),
   declare: (sh, args, io, name) => runDecl(sh, name, args, io),
   typeset: (sh, args, io, name) => runDecl(sh, name, args, io),

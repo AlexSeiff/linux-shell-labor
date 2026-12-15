@@ -61,11 +61,58 @@ function bracket(p: string, i: number, glob: boolean): { re: string; end: number
   return null;
 }
 
-/** Glob-Muster (Backslash maskiert) → Regex-Quelltext ohne Anker. */
+/** Index der schließenden Klammer eines extglob-Musters ab p[i] === '(' oder -1. */
+function extEnd(p: string, i: number): number {
+  let depth = 0;
+  for (let j = i; j < p.length; j++) {
+    if (p[j] === '\\') j++;
+    else if (p[j] === '(') depth++;
+    else if (p[j] === ')' && --depth === 0) return j;
+  }
+  return -1;
+}
+
+/** Teilt extglob-Alternativen an | auf oberster Ebene. */
+function extAlts(s: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let cur = '';
+  for (let j = 0; j < s.length; j++) {
+    const c = s[j];
+    if (c === '\\') {
+      cur += c + (s[j + 1] ?? '');
+      j++;
+      continue;
+    }
+    if (c === '(') depth++;
+    else if (c === ')') depth--;
+    if (c === '|' && depth === 0) {
+      out.push(cur);
+      cur = '';
+    } else cur += c;
+  }
+  out.push(cur);
+  return out;
+}
+
+/** Glob-Muster (Backslash maskiert) → Regex-Quelltext ohne Anker. extglob ?(…) *(…) +(…) @(…) !(…) wird unterstützt. */
 export function globToRegex(p: string, pathname = false): string {
   let out = '';
   for (let i = 0; i < p.length; i++) {
     const c = p[i];
+    if ('?*+@!'.includes(c) && p[i + 1] === '(') {
+      const e = extEnd(p, i + 1);
+      if (e > 0) {
+        const alts = extAlts(p.slice(i + 2, e)).map((a) => globToRegex(a, pathname)).join('|');
+        const rest = globToRegex(p.slice(e + 1), pathname);
+        const q = { '?': '?', '*': '*', '+': '+', '@': '' }[c as '?'];
+        // !(…): passt auf alles, was zusammen mit dem Rest nicht auf eine Alternative passt
+        if (c === '!') return out + `(?:(?!(?:${alts})${rest}$)${pathname ? '[^/]' : '[\\s\\S]'}*?)` + rest;
+        out += `(?:${alts})${q}`;
+        i = e;
+        continue;
+      }
+    }
     if (c === '\\' && i + 1 < p.length) out += escRe(p[++i]);
     else if (c === '*') out += pathname ? '[^/]*' : '[\\s\\S]*';
     else if (c === '?') out += pathname ? '[^/]' : '[\\s\\S]';
@@ -101,13 +148,14 @@ export function hasGlob(p: string): boolean {
     const c = p[i];
     if (c === '\\') i++;
     else if (c === '*' || c === '?') return true;
+    else if ((c === '+' || c === '@' || c === '!') && p[i + 1] === '(' && extEnd(p, i + 1) > 0) return true;
     else if (c === '[' && bracket(p, i, true)) return true;
   }
   return false;
 }
 
 export function escapeGlob(s: string): string {
-  return s.replace(/[\\*?[\]]/g, '\\$&');
+  return s.replace(/[\\*?[\]()]/g, '\\$&');
 }
 
 export function unescapeGlob(s: string): string {
