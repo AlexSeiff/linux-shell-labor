@@ -60,6 +60,7 @@ echo "Fertig"`,
         {
           type: 'terminalDemo',
           title: 'Über Dateien laufen',
+          setup: { files: { 'bild.png': '', 'liste.txt': 'Milch\n', 'notiz.txt': 'Idee\n' } },
           steps: [
             { cmd: 'ls', out: 'bild.png  liste.txt  notiz.txt' },
             { cmd: 'for f in *.txt; do echo "Datei: $f"; done', out: 'Datei: liste.txt\nDatei: notiz.txt' },
@@ -457,6 +458,7 @@ echo "Summe 1 bis $n: $summe"
         {
           type: 'trace',
           title: 'Zeilen nummerieren',
+          setup: { files: { 'einkauf.txt': 'Milch\nBrot\n' } },
           code: `nr=0
 while IFS= read -r zeile; do
   nr=$(( nr + 1 ))
@@ -557,6 +559,7 @@ echo "Anzahl: $anzahl"`,
             id: 'u05-lesen-3',
             kind: 'script',
             title: 'Zeilen nummerieren',
+          setup: { files: { 'einkauf.txt': 'Milch\nBrot\n' } },
             fileName: 'nummeriere.sh',
             prompt:
               'Schreibe `nummeriere.sh`: Es liest Zeilen von der Standardeingabe und gibt jede als `<nr>: <zeile>` aus, beginnend bei 1. Leerzeichen am Zeilenanfang und Backslashes müssen erhalten bleiben.',
@@ -702,6 +705,7 @@ done`,
         },
         {
           type: 'terminalDemo',
+          setup: { files: { 'einmaleins.sh': "for (( z=1; z<=3; z++ )); do\n  for (( s=1; s<=3; s++ )); do\n    printf '%4d' $(( z * s ))\n  done\n  echo\ndone\n" } },
           steps: [{ cmd: 'bash einmaleins.sh', out: '   1   2   3\n   2   4   6\n   3   6   9' }],
         },
         {
@@ -837,6 +841,7 @@ fi
         {
           type: 'trace',
           title: 'shift schiebt die Argumente nach links',
+          args: ['a', 'b', 'c'],
           code: `while (( $# > 0 )); do
   echo "Argument: $1"
   shift

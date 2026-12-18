@@ -68,6 +68,7 @@
 .dg-path-dirs .dir span { color: var(--muted); }
 .dg-path-dirs .dir.hit { background: var(--ok-soft); border-color: #9fd8b4; }
 .dg-path-dirs .dir.hit span { color: var(--ok); font-weight: 700; }
+.dg-path-dirs .dir.skip { opacity: 0.45 !important; }
 .dg-path-foot { margin-top: 12px; font-size: 14px; color: var(--muted); }
 
 /* Dateisystem */

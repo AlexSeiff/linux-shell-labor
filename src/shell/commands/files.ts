@@ -1,9 +1,9 @@
 import { byteLength, canAccess, cloneNode, pathBasename, pathDirname, type DirNode, type FsNode } from '../fs';
 import { collate, globMatch } from '../pattern';
 import type { CmdCtx, Command } from './types';
-import { fail, joinLines, linesKeep, parseArgs, readFile, usage } from './util';
+import { fail, joinLines, linesKeep, parseArgs, quoteName, readFile, usage } from './util';
 
-const MONTHS_DE = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export function permString(n: FsNode): string {
   const m = n.mode;
@@ -31,7 +31,7 @@ function sizeOf(n: FsNode): number {
 
 function lsDate(ms: number): string {
   const d = new Date(ms);
-  return `${MONTHS_DE[d.getUTCMonth()]} ${String(d.getUTCDate()).padStart(2)} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+  return `${MONTHS[d.getUTCMonth()]} ${String(d.getUTCDate()).padStart(2)} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
 }
 
 function columns(names: string[], width = 80): string {
@@ -91,16 +91,25 @@ export const ls: Command = (ctx) => {
     return list;
   };
 
+  // Wie GNU ls im Terminal: Namen mit Sonderzeichen in Anführungszeichen, die übrigen um ein Leerzeichen eingerückt.
+  const display = (list: { name: string }[]) => {
+    if (!ctx.io.out.tty) return list.map((e) => e.name);
+    const q = list.map((e) => quoteName(e.name));
+    const any = q.some((s, i) => s !== list[i]!.name);
+    return q.map((s, i) => (any && s === list[i]!.name ? ' ' + s : s));
+  };
+
   const render = (list: { name: string; node: FsNode }[], withTotal: boolean): string => {
+    const shown = display(list);
     if (!long) {
-      const names = list.map((e) => e.name + suffix(e.node));
+      const names = list.map((e, i) => shown[i] + suffix(e.node));
       return oneCol ? joinLines(names) : columns(names);
     }
-    const rows = list.map((e) => {
+    const rows = list.map((e, i) => {
       const n = e.node;
       const links = n.kind === 'dir' ? 2 + [...n.children.values()].filter((c) => c.kind === 'dir').length : 1;
       const size = f('h') ? human(sizeOf(n)) : String(sizeOf(n));
-      return [permString(n), String(links), n.owner, n.owner, size, lsDate(n.mtime), e.name + suffix(n)];
+      return [permString(n), String(links), n.owner, n.owner, size, lsDate(n.mtime), shown[i] + suffix(n)];
     });
     const w = [0, 1, 2, 3, 4].map((i) => Math.max(0, ...rows.map((r) => r[i].length)));
     let s = '';

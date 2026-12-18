@@ -24,7 +24,7 @@ Der Fortschritt wird im `localStorage` des Browsers gespeichert und lässt sich 
 | `src/shell/*.test.ts` | Tests der Shell: Syntax, Expansionen, Builtins, Dateibefehle, Textwerkzeuge |
 | `src/content/types.ts` | Schema für Lerneinheiten, Blöcke und Übungen |
 | `src/content/units/` | Eine Datei pro Lerneinheit, automatisch geladen |
-| `src/content/content.test.ts` | Führt jede Übung (Musterlösungen, erwartete Ausgaben) durch die Shell |
+| `src/content/content.test.ts` | Führt jede Übung und jede Beispielausgabe in Demos, Pipelines und Traces durch die Shell |
 | `src/components/` | Visuelle Blöcke, Diagramme, Terminal, Editor, Übungstypen |
 | `src/pages/` | Startseite, Lektionsansicht, freies Labor, Spickzettel |
 | `docs/INHALTE-SCHREIBEN.md` | Leitfaden für neue Inhalte |
@@ -38,7 +38,7 @@ Die Shell bildet einen großen Teil von Bash und den gängigen Werkzeugen (grep,
 - kein Netzwerk, keine echten Prozesse oder Jobs (`&` läuft im Vordergrund)
 - keine interaktiven Programme (Editoren, `less`, `top`); `read` liest nur aus Umleitungen oder Pipes
 - `sed` und `awk` sind Teilmengen (z. B. kein `getline`, kein `system()`)
-- Sortierung wie mit `LC_ALL=C`; `ls -l` zeigt deutsche Monatsnamen
+- Sortierung und Meldungen wie mit `LC_ALL=C` (englische GNU-Texte)
 - jedes Skript läuft als Bash, unabhängig vom Shebang
 
 Für alles darüber hinaus: echtes Linux, WSL oder eine VM.

@@ -26,6 +26,7 @@ export const unit: Unit = {
         {
           type: 'terminalDemo',
           title: 'Exit-Codes sichtbar machen',
+          setup: { files: { 'notizen.txt': 'Linux lernen\n' } },
           steps: [
             { cmd: 'ls notizen.txt', out: 'notizen.txt' },
             { cmd: 'echo $?', out: '0' },
@@ -65,6 +66,10 @@ echo "Diese Zeile läuft nie."`,
         },
         {
           type: 'terminalDemo',
+          setup: {
+            files: { 'fehler.sh': '#!/bin/bash\n# Endet immer mit Exit-Code 3\necho "Ich melde einen Fehler."\nexit 3\necho "Diese Zeile läuft nie."\n' },
+            executable: ['fehler.sh'],
+          },
           steps: [
             { cmd: './fehler.sh', out: 'Ich melde einen Fehler.' },
             { cmd: 'echo $?', out: '3' },
@@ -198,6 +203,7 @@ echo $?`,
         {
           type: 'trace',
           title: 'Eine Kette Schritt für Schritt',
+          setup: { files: { 'gruss.txt': 'Hallo Welt\n' } },
           code: `grep -q Welt gruss.txt && echo "gefunden" || echo "nicht da"
 grep -q Mars gruss.txt && echo "gefunden" || echo "nicht da"`,
           steps: [
@@ -325,6 +331,7 @@ grep -q "$1" obst.txt && echo "Treffer: $1" || echo "Kein Treffer: $1"
         {
           type: 'trace',
           title: 'Welcher Zweig läuft?',
+          setup: { files: { 'app.log': 'INFO start\nWARN Speicher knapp\nINFO fertig\n' } },
           code: `if grep -q "ERROR" app.log; then
   echo "Fehler im Log!"
 elif grep -q "WARN" app.log; then

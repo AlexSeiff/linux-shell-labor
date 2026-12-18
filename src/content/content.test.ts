@@ -45,6 +45,63 @@ describe('Struktur', () => {
   }
 });
 
+/** Ist `want` eine mögliche Verzahnung der stdout- und stderr-Zeilen? (Terminals mischen beide Ströme.) */
+function matchesTerminal(want: string, stdout: string, stderr: string): boolean {
+  const lines = (s: string) => (normalizeOutput(s) === '' ? [] : normalizeOutput(s).split('\n'));
+  const w = lines(want);
+  const o = lines(stdout);
+  const e = lines(stderr);
+  if (w.length !== o.length + e.length) return false;
+  const seen = new Set<string>();
+  const go = (i: number, j: number): boolean => {
+    if (i + j === w.length) return true;
+    const key = `${i},${j}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return (i < o.length && o[i] === w[i + j] && go(i + 1, j)) || (j < e.length && e[j] === w[i + j] && go(i, j + 1));
+  };
+  return go(0, 0);
+}
+
+describe('Ausgaben in Visualisierungen', () => {
+  for (const u of units) {
+    u.lessons.forEach((l) =>
+      l.blocks.forEach((b, bi) => {
+        const where = `${l.id} Block ${bi + 1} (${b.type})`;
+        if (b.type === 'terminalDemo' && !b.illustrative) {
+          it(where, () => {
+            const shell = createShell(b.setup);
+            for (const s of b.steps) {
+              const r = shell.exec(s.cmd);
+              if (s.out === undefined) continue;
+              expect(matchesTerminal(s.out, r.stdout, r.stderr), `$ ${s.cmd}\nstdout:\n${r.stdout}\nstderr:\n${r.stderr}`).toBe(true);
+            }
+          });
+        } else if (b.type === 'pipeline' && !b.illustrative) {
+          it(where, () => {
+            const shell = createShell(b.setup);
+            const withNl = (t: string) => (t === '' || t.endsWith('\n') ? t : t + '\n');
+            if (b.input && /^[\w./~-]+$/.test(b.input.label)) shell.fs.write(shell.fs.resolve(b.input.label, '/home/lernende'), withNl(b.input.text));
+            let prev = b.input?.text ?? '';
+            for (const s of b.stages) {
+              const r = shell.exec(s.cmd, { stdin: withNl(prev) });
+              expect(normalizeOutput(r.stdout), `| ${s.cmd}\nstderr: ${r.stderr}`).toBe(normalizeOutput(s.out));
+              prev = s.out;
+            }
+          });
+        } else if (b.type === 'trace' && !b.illustrative) {
+          const last = [...b.steps].reverse().find((s) => s.out !== undefined);
+          if (!last) return;
+          it(where, () => {
+            const r = createShell(b.setup).runScript(b.code, { args: b.args, stdin: b.stdin, name: b.name });
+            expect(matchesTerminal(last.out!, r.stdout, r.stderr), `stdout:\n${r.stdout}\nstderr:\n${r.stderr}`).toBe(true);
+          });
+        }
+      }),
+    );
+  }
+});
+
 describe('Übungen', () => {
   for (const ex of all) {
     describe(`${ex.id} (${ex.kind})`, () => {

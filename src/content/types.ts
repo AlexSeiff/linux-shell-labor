@@ -39,8 +39,13 @@ export type Block =
   | { type: 'heading'; text: string }
   | { type: 'callout'; tone: 'tip' | 'warn' | 'info' | 'danger'; title?: string; md: string }
   | { type: 'code'; title?: string; code: string }
-  /** Abgespieltes Terminal: Befehle werden getippt, Ausgaben erscheinen. */
-  | { type: 'terminalDemo'; title?: string; steps: { cmd: string; out?: string }[] }
+  /**
+   * Abgespieltes Terminal: Befehle werden getippt, Ausgaben erscheinen.
+   * Ein Test führt die Befehle mit `setup` in der Übungs-Shell aus und vergleicht `out`
+   * (stdout und stderr; Reihenfolge zwischen den beiden Strömen ist frei).
+   * `illustrative: true` nur, wenn die Ausgabe systemabhängig ist (Datum, Größen, --help-Texte).
+   */
+  | { type: 'terminalDemo'; title?: string; setup?: ShellSetup; illustrative?: boolean; steps: { cmd: string; out?: string }[] }
   /** Horizontaler Ablauf in Schritten. */
   | { type: 'flow'; steps: { icon: string; title: string; text?: string }[] }
   | { type: 'cards'; columns?: 2 | 3 | 4; items: { icon?: string; title: string; md: string; tone?: Tone }[] }
@@ -54,14 +59,34 @@ export type Block =
    * Schritt-für-Schritt-Ausführung: Zeile hervorheben, Variablen und Ausgabe zeigen.
    * `line` ist 1-basiert. `vars` ist der Zustand NACH dem Schritt; `out` die bis dahin gesamte Ausgabe.
    */
+  /**
+   * Ein Test führt `code` wie `bash name args` aus; die `out` des letzten Schritts mit Ausgabe
+   * muss der Gesamtausgabe entsprechen (stdout und stderr, z. B. für set -x).
+   */
   | {
       type: 'trace';
       title?: string;
       code: string;
+      setup?: ShellSetup;
+      args?: string[];
+      stdin?: string;
+      /** $0, Standard: skript.sh */
+      name?: string;
+      illustrative?: boolean;
       steps: { line: number; note: string; vars?: Record<string, string>; out?: string }[];
     }
-  /** Datenfluss durch eine Pipe; jede Stufe zeigt ihre Ausgabe. */
-  | { type: 'pipeline'; input?: { label: string; text: string }; stages: { cmd: string; note: string; out: string }[] }
+  /**
+   * Datenfluss durch eine Pipe; jede Stufe zeigt ihre Ausgabe.
+   * Test: Ist `input.label` ein Dateiname, liegt `input.text` als Datei bereit; jede Stufe bekommt
+   * die Ausgabe der vorigen (bzw. `input.text`) als stdin.
+   */
+  | {
+      type: 'pipeline';
+      input?: { label: string; text: string };
+      setup?: ShellSetup;
+      illustrative?: boolean;
+      stages: { cmd: string; note: string; out: string }[];
+    }
   | { type: 'fsTree'; title?: string; root: FsNode; highlight?: string[] }
   | { type: 'diagram'; name: DiagramName; caption?: string }
   /** Freies Terminal zum Ausprobieren (nicht bewertet). */

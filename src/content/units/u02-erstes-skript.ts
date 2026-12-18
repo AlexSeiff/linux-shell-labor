@@ -314,6 +314,7 @@ export const unit: Unit = {
         {
           type: 'terminalDemo',
           title: 'Permission denied – und die Lösung',
+          setup: { files: { 'hallo.sh': '#!/bin/bash\necho "Hallo"\n' } },
           steps: [
             { cmd: './hallo.sh', out: 'bash: ./hallo.sh: Permission denied' },
             { cmd: 'chmod +x hallo.sh' },
@@ -579,6 +580,7 @@ export const unit: Unit = {
         {
           type: 'terminalDemo',
           title: 'Eigenes Werkzeug installieren',
+          setup: { files: { 'hallo.sh': '#!/bin/bash\necho "Hallo"\n' } },
           steps: [
             { cmd: 'mkdir -p ~/.local/bin' },
             { cmd: 'cp hallo.sh ~/.local/bin/hallo' },

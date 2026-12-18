@@ -52,6 +52,7 @@ Ein Test führt jede Übung durch die Übungs-Shell (`src/shell`):
 - `script`: `solution` muss alle `tests` bestehen; `starter` darf nicht alle bestehen. `requires`-Muster müssen auf `solution` passen.
 - `fill`: Lücken `{{antwort|alternative}}`; die erste Alternative eingesetzt muss gültiger Code sein.
 - `bug`: `bugLines` 1-basiert, Code ohne führende Leerzeile.
+- `terminalDemo`, `pipeline` und `trace` werden ebenfalls geprüft: Demos laufen Befehl für Befehl mit `setup`, Traces mit `setup`, `args`, `stdin` und `name` (für `$0`), Pipelines mit `input` als Datei und stdin. Die Reihenfolge von stdout- und stderr-Zeilen darf wie im echten Terminal gemischt sein. Nur wirklich systemabhängige Ausgaben (Datum, Dateigrößen, `--help`-Texte) bekommen `illustrative: true`.
 - Skripte für `script`-Übungen laufen wie `bash skript.sh args` (Kind-Prozess), `$0` ist `fileName` bzw. `skript.sh`.
 - Pfade in `setup` relativ zu `/home/lernende`. Basis-Dateisystem enthält u. a. `/etc/passwd`, `/etc/hostname`, `/var/log/syslog`, `~/.bashrc`.
 

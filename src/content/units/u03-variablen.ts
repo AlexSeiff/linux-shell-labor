@@ -533,6 +533,8 @@ export const unit: Unit = {
         {
           type: 'trace',
           title: './gruss.sh Ada Linus',
+          name: './gruss.sh',
+          args: ['Ada', 'Linus'],
           code: '#!/bin/bash\necho "Skript: $0"\necho "Erstes: $1"\necho "Anzahl: $#"\necho "Alle: $@"',
           steps: [
             { line: 1, note: 'Die Shell legt die Argumente in den Positionsparametern ab.', vars: { $0: './gruss.sh', $1: 'Ada', $2: 'Linus', '$#': '2' } },

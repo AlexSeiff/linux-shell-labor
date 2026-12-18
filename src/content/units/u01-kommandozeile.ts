@@ -332,6 +332,7 @@ export const unit: Unit = {
         {
           type: 'terminalDemo',
           title: 'Ein kleiner Rundgang',
+          setup: { files: { 'notizen.txt': 'Linux lernen\n' }, dirs: ['projekte'] },
           steps: [
             { cmd: 'pwd', out: '/home/lernende' },
             { cmd: 'ls', out: 'notizen.txt  projekte' },
@@ -348,6 +349,7 @@ export const unit: Unit = {
         {
           type: 'terminalDemo',
           title: 'ls -la zeigt alles',
+          illustrative: true,
           steps: [
             {
               cmd: 'ls -la',
@@ -652,6 +654,7 @@ export const unit: Unit = {
         {
           type: 'terminalDemo',
           title: 'wc zählt dreierlei',
+          setup: { files: { 'einkauf.txt': 'Milch\nBrot\nEier\nButter\nKaffee\n' } },
           steps: [
             { cmd: 'cat einkauf.txt', out: 'Milch\nBrot\nEier\nButter\nKaffee' },
             { cmd: 'wc einkauf.txt', out: ' 5  5 30 einkauf.txt' },
@@ -752,6 +755,7 @@ export const unit: Unit = {
         {
           type: 'terminalDemo',
           title: 'Was ist was?',
+          illustrative: true,
           steps: [
             { cmd: 'type cd', out: 'cd is a shell builtin' },
             { cmd: 'type ls', out: 'ls is /usr/bin/ls' },

@@ -322,6 +322,7 @@ export const unit: Unit = {
         {
           type: 'terminalDemo',
           title: 'grep auf app.log',
+          setup: { files: { 'app.log': APP_LOG } },
           steps: [
             { cmd: 'grep -c ERROR app.log', out: '2' },
             { cmd: 'grep -ic error app.log', out: '3' },
@@ -458,6 +459,7 @@ export const unit: Unit = {
         {
           type: 'terminalDemo',
           title: 'wc, head und tail',
+          setup: { files: { 'obst.txt': OBST } },
           steps: [
             { cmd: 'wc -l obst.txt', out: '6 obst.txt' },
             { cmd: 'wc -l < obst.txt', out: '6' },

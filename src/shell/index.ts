@@ -31,7 +31,7 @@ export class MiniShell implements Shell {
     for (const p of s?.executable ?? []) this.fs.setMode(this.fs.resolve(p, HOME), 0o755);
     this.interpreter.cwd = this.fs.resolve(s?.cwd ?? HOME, HOME);
     this.fs.cwd = this.interpreter.cwd;
-    const env = { HOME, USER, HOSTNAME, PATH: '/usr/local/bin:/usr/bin:/bin:/home/lernende/.local/bin', SHELL: '/bin/bash', PWD: this.cwd, ...s?.env };
+    const env = { HOME, USER, HOSTNAME, PATH: '/home/lernende/.local/bin:/usr/local/bin:/usr/bin:/bin', SHELL: '/bin/bash', PWD: this.cwd, ...s?.env };
     for (const [k, v] of Object.entries(env)) this.interpreter.globals.set(k, { value: v, exported: true });
     this.interpreter.initShellVars();
     this.interpreter.interactive = true;

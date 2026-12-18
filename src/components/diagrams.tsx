@@ -295,28 +295,31 @@ function Quoting() {
 }
 
 function PathLookup() {
-  const dirs = [
-    { d: '/usr/local/bin', hit: false },
-    { d: '/usr/bin', hit: false },
-    { d: '/bin', hit: false },
-    { d: '~/.local/bin', hit: true },
+  const dirs: { d: string; state: 'miss' | 'hit' | 'skip' }[] = [
+    { d: '~/.local/bin', state: 'miss' },
+    { d: '/usr/local/bin', state: 'miss' },
+    { d: '/usr/bin', state: 'hit' },
+    { d: '/bin', state: 'skip' },
   ];
+  const label = { miss: '✗ nicht da', hit: '✓ gefunden & ausführbar → starten', skip: '– wird nicht mehr durchsucht' };
   return (
     <div className="dg-path">
-      <div className="dg-path-cmd"><span className="p">$</span> backup</div>
+      <div className="dg-path-cmd"><span className="p">$</span> grep</div>
       <div className="dg-path-steps">
         <div className="st">1 · Alias, Funktion oder eingebauter Befehl? <span className="no">nein</span></div>
         <div className="st">2 · Enthält der Name einen <code>/</code>? <span className="no">nein</span> → <code>$PATH</code> durchsuchen, von links nach rechts:</div>
       </div>
       <div className="dg-path-dirs">
         {dirs.map((x, i) => (
-          <div key={x.d} className={`dir ${x.hit ? 'hit' : ''}`} style={{ animationDelay: `${i * 0.15}s` }}>
-            <code>{x.d}/backup</code>
-            <span>{x.hit ? '✓ gefunden & ausführbar → starten' : '✗ nicht da'}</span>
+          <div key={x.d} className={`dir ${x.state}`} style={{ animationDelay: `${i * 0.15}s` }}>
+            <code>{x.d}/grep</code>
+            <span>{label[x.state]}</span>
           </div>
         ))}
       </div>
-      <div className="dg-path-foot">Findet die Shell nichts: <code>bash: backup: command not found</code> (Exit-Code 127)</div>
+      <div className="dg-path-foot">
+        Der erste Treffer gewinnt. Legst du ein eigenes Skript nach <code>~/.local/bin</code>, steht es ganz vorn. Findet die Shell nichts: <code>bash: name: command not found</code> (Exit-Code 127)
+      </div>
     </div>
   );
 }
