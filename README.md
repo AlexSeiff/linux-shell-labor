@@ -11,6 +11,7 @@ npm install
 npm run dev        # Entwicklungsserver, öffnet den Browser
 npm run build      # Typprüfung und Produktions-Build nach dist/ (statisch, beliebig hostbar)
 npm test           # Tests der Übungs-Shell und Prüfung aller Übungen
+npm run test:e2e   # UI-Tests mit Playwright (einmalig: npx playwright install chromium)
 npm run typecheck
 ```
 
@@ -28,8 +29,10 @@ Der Fortschritt wird im `localStorage` des Browsers gespeichert und lässt sich 
 | `src/components/` | Visuelle Blöcke, Diagramme, Terminal, Editor, Übungstypen |
 | `src/pages/` | Startseite, Lektionsansicht, freies Labor, Spickzettel |
 | `docs/INHALTE-SCHREIBEN.md` | Leitfaden für neue Inhalte |
+| `e2e/` | UI-Tests: jeder Übungstyp, Terminal, Labor, Fortschritt, alle Lektionen, Handy-Ansicht |
 
-GitHub Actions: `ci.yml` prüft Typen, Tests und Build bei jedem Push und Pull Request; `release-deploy.yml` veröffentlicht `main` auf GitHub Pages.
+
+GitHub Actions: `ci.yml` prüft Typen, Tests, UI-Tests und Build bei jedem Push und Pull Request; `release-deploy.yml` veröffentlicht `main` auf GitHub Pages.
 
 ## Grenzen der Übungs-Shell
 
