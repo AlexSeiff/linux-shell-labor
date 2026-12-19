@@ -611,7 +611,7 @@ done
             title: 'CSV auswerten',
             fileName: 'personen.sh',
             prompt:
-              'In `personen.csv` steht pro Zeile `name,stadt,alter`. Schreibe `personen.sh`, das für jede Zeile `<name> (<alter>) wohnt in <stadt>.` ausgibt und am Ende `<anzahl> Personen`.',
+              'In `personen.csv` steht pro Zeile `name,stadt,alter`. Schreibe `personen.sh`, das für jede Zeile `<name> (<alter>) wohnt in <stadt>.` ausgibt und am Ende `Personen: <anzahl>`.',
             setup: { files: { 'personen.csv': 'Anna,Berlin,34\nBen,Köln,28\nCarla,Bad Tölz,51\n' } },
             starter: `#!/bin/bash
 while IFS= read -r zeile; do
@@ -624,18 +624,18 @@ while IFS=, read -r name stadt alter; do
   echo "$name ($alter) wohnt in $stadt."
   anzahl=$(( anzahl + 1 ))
 done < personen.csv
-echo "$anzahl Personen"
+echo "Personen: $anzahl"
 `,
             tests: [
               {
                 name: 'drei Personen',
-                expectStdout: 'Anna (34) wohnt in Berlin.\nBen (28) wohnt in Köln.\nCarla (51) wohnt in Bad Tölz.\n3 Personen',
+                expectStdout: 'Anna (34) wohnt in Berlin.\nBen (28) wohnt in Köln.\nCarla (51) wohnt in Bad Tölz.\nPersonen: 3',
                 expectExit: 0,
               },
               {
                 name: 'andere Datei',
                 setup: { files: { 'personen.csv': 'Dana,Ulm,19\n' } },
-                expectStdout: 'Dana (19) wohnt in Ulm.\n1 Personen',
+                expectStdout: 'Dana (19) wohnt in Ulm.\nPersonen: 1',
                 expectExit: 0,
               },
             ],

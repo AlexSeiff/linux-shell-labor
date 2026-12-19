@@ -450,11 +450,18 @@ export const unit: Unit = {
             ['`sort -n`', 'numerisch statt alphabetisch'],
             ['`sort -r`', 'umgekehrte Reihenfolge'],
             ['`sort -u`', 'sortieren und Duplikate entfernen'],
-            ["`sort -t';' -k2`", 'nach Feld 2 sortieren, Felder durch `;` getrennt'],
+            ["`sort -t';' -k2`", 'Felder durch `;` getrennt; sortiert nach dem Text **ab Feld 2 bis zum Zeilenende**'],
+            ["`sort -t';' -k2,2n`", 'sortiert nach **genau Feld 2**, numerisch'],
             ['`uniq -c`', 'Duplikate zusammenfassen und zählen'],
             ['`wc -l` / `-w` / `-c`', 'Zeilen / Wörter / Bytes zählen'],
             ['`head -n 3` / `tail -n 3`', 'die ersten / letzten 3 Zeilen'],
           ],
+        },
+        {
+          type: 'callout',
+          tone: 'info',
+          title: '-k2 oder -k2,2?',
+          md: '`-k2` bedeutet „von Feld 2 bis zum Zeilenende“. Folgen nach Feld 2 noch weitere Felder, zählen sie beim Vergleich mit. `-k2,2` heißt „Feld 2 bis Feld 2“, also genau dieses eine Feld. Ist Feld 2 das letzte Feld, liefern beide dasselbe.',
         },
         {
           type: 'terminalDemo',
@@ -508,12 +515,12 @@ export const unit: Unit = {
             prompt: 'In `punkte.csv` steht pro Zeile `Name;Punkte`. Sortiere nach Punkten, die meisten zuerst, und speichere das Ergebnis in `rangliste.txt`.',
             setup: { files: { 'punkte.csv': PUNKTE } },
             hints: [
-              'Du brauchst: Trennzeichen `;` (`-t`), Feld 2 (`-k2`), numerisch (`-n`), umgekehrt (`-r`).',
-              "`sort -t';' -k2 -nr punkte.csv > rangliste.txt`",
+              'Du brauchst: Trennzeichen `;` (`-t`), genau Feld 2 (`-k2,2`), numerisch (`-n`), umgekehrt (`-r`).',
+              "`sort -t';' -k2,2 -nr punkte.csv > rangliste.txt`",
             ],
-            solution: ["sort -t';' -k2 -nr punkte.csv > rangliste.txt"],
+            solution: ["sort -t';' -k2,2 -nr punkte.csv > rangliste.txt"],
             checks: [{ label: 'rangliste.txt absteigend nach Punkten', type: 'fileEquals', path: 'rangliste.txt', text: 'Lea;100\nOle;92\nMia;87\nBen;78\nTom;9\n' }],
-            explanation: '`-t` legt das Trennzeichen fest, `-k2` die Spalte. Ohne `-n` stünde `Tom;9` ganz oben, weil `9` alphabetisch größer ist als `1`.',
+            explanation: '`-t` legt das Trennzeichen fest, `-k2,2` genau Spalte 2. Weil die Punkte hier das letzte Feld sind, hätte auch `-k2` (Feld 2 bis Zeilenende) gereicht. Ohne `-n` stünde `Tom;9` ganz oben, weil `9` alphabetisch größer ist als `1`.',
           },
         },
         {
@@ -585,6 +592,18 @@ export const unit: Unit = {
             { cmd: 'sort -u', note: 'jede Stadt einmal', out: 'Berlin\nHamburg\nLeipzig' },
             { cmd: "tr 'a-z' 'A-Z'", note: 'Kleinbuchstaben in Großbuchstaben', out: 'BERLIN\nHAMBURG\nLEIPZIG' },
           ],
+        },
+        {
+          type: 'terminalDemo',
+          title: 'Zeichen löschen mit tr -d',
+          steps: [
+            { cmd: "echo \"R2-D2\" | tr -d '0-9'", out: 'R-D' },
+            { cmd: "echo \"a b c\" | tr -d ' '", out: 'abc' },
+          ],
+        },
+        {
+          type: 'text',
+          md: 'Mit `-d` bekommt `tr` nur **eine** Zeichenliste und löscht jedes dieser Zeichen. `tr -d \'0-9\'` entfernt alle Ziffern. `tr -d \'\\r\'` entfernt die Wagenrücklauf-Zeichen (`\\r`), die Windows-Dateien am Zeilenende mitbringen.',
         },
         {
           type: 'anatomy',
@@ -798,8 +817,8 @@ export const unit: Unit = {
             hints: ['Die Pipeline hat drei Glieder: grep, tee, wc.', '`grep ERROR app.log | tee fehler.txt | wc -l`'],
             solution: ['grep ERROR app.log | tee fehler.txt | wc -l'],
             checks: [
-              { label: 'tee in der Pipeline', type: 'commandUsed', pattern: '\\|\\s*tee\\s+fehler\\.txt\\s*\\|\\s*wc' },
-              { label: 'fehler.txt enthält die Fehler', type: 'fileContains', path: 'fehler.txt', text: 'ERROR db: Verbindung verloren' },
+              { label: 'grep | tee fehler.txt | wc -l als eine Pipeline', type: 'commandUsed', pattern: '^\\s*grep\\s.*\\|\\s*tee\\s+fehler\\.txt\\s*\\|\\s*wc\\s+-l\\s*$' },
+              { label: 'fehler.txt enthält genau die Fehlerzeilen', type: 'fileEquals', path: 'fehler.txt', text: '2026-12-15 08:07:44 ERROR auth: Anmeldung fehlgeschlagen (max)\n2026-12-15 08:12:30 ERROR db: Verbindung verloren\n' },
               { label: 'Anzahl 2 ausgegeben', type: 'outputContains', text: '2' },
             ],
             explanation: 'Mit einer einfachen Umleitung `> fehler.txt` wären die Daten in der Datei gelandet, und `wc` hätte nichts mehr bekommen. `tee` macht beides.',
