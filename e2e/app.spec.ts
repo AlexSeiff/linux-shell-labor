@@ -76,6 +76,67 @@ test('Labor: Skript speichern, im Editor ausführen und im Terminal starten', as
   await expect(page.locator('.lab-files')).toContainText('hallo.sh');
 });
 
+test('Labor: Dateien, Ordner und Editor bleiben nach dem Neuladen erhalten; Zurücksetzen fragt nach', async ({ page }) => {
+  await fresh(page);
+  await page.goto('./#/labor');
+  const term = page.getByRole('textbox', { name: 'Befehl eingeben' });
+  for (const cmd of ['mkdir -p arbeit && cd arbeit', 'echo "#!/bin/bash" > tool.sh && chmod +x tool.sh']) {
+    await term.fill(cmd);
+    await term.press('Enter');
+  }
+  await page.getByRole('textbox', { name: 'Skript bearbeiten' }).fill('echo gespeichert\n');
+  await page.reload();
+
+  await expect(page.getByRole('textbox', { name: 'Skript bearbeiten' })).toHaveValue('echo gespeichert\n');
+  await expect(page.locator('.shell-input-row .shell-prompt')).toContainText('~/arbeit');
+  await term.fill('ls -l tool.sh');
+  await term.press('Enter');
+  await expect(page.locator('.shell-screen')).toContainText('-rwxr-xr-x');
+
+  page.once('dialog', (d) => d.dismiss());
+  await page.getByRole('button', { name: /alles zurücksetzen/ }).click();
+  await expect(page.locator('.lab-files')).toContainText('arbeit/');
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: /alles zurücksetzen/ }).click();
+  await expect(page.locator('.lab-files')).not.toContainText('arbeit/');
+  await page.reload();
+  await expect(page.locator('.lab-files')).not.toContainText('arbeit/');
+  await expect(page.getByRole('textbox', { name: 'Skript bearbeiten' })).toHaveValue(/Begrüßt die Person/);
+});
+
+test('Offline: nach dem ersten Besuch ohne Netz nutzbar, Manifest vorhanden', async ({ page, context }) => {
+  await fresh(page);
+  await page.goto('./#/einheit/u01/3');
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  // Warten, bis jede in index.html verlinkte Datei im Cache liegt
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const cached = new Set((await (await caches.open('shell-labor-v1')).keys()).map((k) => k.url));
+          const linked = [...document.querySelectorAll<HTMLScriptElement | HTMLLinkElement>('script[src], link[href*="assets/"]')].map(
+            (e) => ('src' in e && e.src) || (e as HTMLLinkElement).href,
+          );
+          return linked.filter((u) => !cached.has(u));
+        }),
+      { timeout: 10_000 },
+    )
+    .toEqual([]);
+  const manifest = await page.evaluate(async () => (await fetch('./manifest.webmanifest')).json() as Promise<{ name: string; icons: unknown[] }>);
+  expect(manifest.icons.length).toBeGreaterThanOrEqual(3);
+
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator('.lesson-head h1')).toBeVisible();
+  const term = page.getByRole('textbox', { name: 'Befehl eingeben' }).first();
+  await term.fill('echo offline geht');
+  await term.press('Enter');
+  await expect(page.locator('.shell-screen').first()).toContainText('offline geht');
+  await page.goto('./#/spickzettel');
+  await expect(page.locator('.cheat').first()).toBeVisible();
+  await context.setOffline(false);
+});
+
 test('Spickzettel filtert', async ({ page }) => {
   await fresh(page);
   await page.goto('./#/spickzettel');

@@ -305,6 +305,7 @@ grep -q "$1" obst.txt && echo "Treffer: $1" || echo "Kein Treffer: $1"
         {
           type: 'anatomy',
           title: 'Aufbau einer if-Anweisung',
+          lines: true,
           parts: [
             {
               label: 'Bedingung',
@@ -751,6 +752,7 @@ fi
         {
           type: 'anatomy',
           title: 'Aufbau von case',
+          lines: true,
           parts: [
             { label: 'Kopf', color: 'orange', code: 'case "$antwort" in', note: 'Der Wert, der geprüft wird.' },
             { label: 'Muster 1', color: 'green', code: '  j|J|ja|Ja)', note: '`|` trennt Alternativen.' },

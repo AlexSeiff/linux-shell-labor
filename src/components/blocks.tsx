@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import type { Block, Color, FsNode } from '../content/types';
 import { Md, MdInline } from '../lib/markdown';
 import { highlight } from '../lib/highlight';
@@ -147,7 +147,7 @@ function Flow({ steps }: { steps: { icon: string; title: string; text?: string }
   );
 }
 
-function Anatomy({ title, parts }: { title?: string; parts: { label: string; color: Color; code: string; note: string }[] }) {
+function Anatomy({ title, lines, parts }: { title?: string; lines?: boolean; parts: { label: string; color: Color; code: string; note: string }[] }) {
   const [hot, setHot] = useState<number | null>(null);
   return (
     <div className="anatomy">
@@ -165,9 +165,12 @@ function Anatomy({ title, parts }: { title?: string; parts: { label: string; col
             boxShadow: `inset 0 -2px 0 ${c}`,
           };
           return (
-            <span key={i} className="anatomy-part" style={style} onMouseEnter={() => setHot(i)} onMouseLeave={() => setHot(null)}>
-              {p.code}
-            </span>
+            <Fragment key={i}>
+              <span className="anatomy-part" style={style} onMouseEnter={() => setHot(i)} onMouseLeave={() => setHot(null)}>
+                {p.code.replace(/\n$/, '')}
+              </span>
+              {(lines || p.code.endsWith('\n')) && i < parts.length - 1 ? '\n' : ''}
+            </Fragment>
           );
         })}
       </div>
@@ -429,7 +432,7 @@ export function BlockView({ block }: { block: Block }) {
         </div>
       );
     case 'anatomy':
-      return <Anatomy title={block.title} parts={block.parts} />;
+      return <Anatomy title={block.title} lines={block.lines} parts={block.parts} />;
     case 'table':
       return (
         <div className="table-wrap">

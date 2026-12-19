@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { RunResult } from '../shell/api';
 import { HOME } from '../shell/api';
 import type { MiniShell } from '../shell';
 import { createShell } from '../lib/grading';
+import { clearLab, loadLab, saveLab, type LabEditor } from '../lib/labStorage';
 import { Editor } from '../components/Editor';
 import { Terminal } from '../components/Terminal';
 
@@ -35,14 +36,40 @@ function listTree(shell: MiniShell, dir: string, depth = 0): string[] {
   });
 }
 
+const DEFAULT_EDITOR: LabEditor = { fileName: 'hallo.sh', code: LAB_SETUP.files['hallo.sh'], args: 'Alex' };
+
+/** Gespeichertes Labor wiederherstellen, sonst mit Beispieldateien starten. */
+function initialLab(): { shell: MiniShell; editor: LabEditor } {
+  const stored = loadLab();
+  if (!stored) return { shell: createShell(LAB_SETUP), editor: DEFAULT_EDITOR };
+  const shell = createShell(stored.setup);
+  for (const [p, m] of Object.entries(stored.modes)) shell.fs.setMode(shell.fs.resolve(p, HOME), m);
+  return { shell, editor: { ...DEFAULT_EDITOR, ...stored.editor } };
+}
+
 export function Lab() {
-  const [shell, setShell] = useState(() => createShell(LAB_SETUP));
-  const [fileName, setFileName] = useState('hallo.sh');
-  const [code, setCode] = useState(LAB_SETUP.files['hallo.sh']);
-  const [args, setArgs] = useState('Alex');
+  const [initial] = useState(initialLab);
+  const [shell, setShell] = useState(initial.shell);
+  const [fileName, setFileName] = useState(initial.editor.fileName);
+  const [code, setCode] = useState(initial.editor.code);
+  const [args, setArgs] = useState(initial.editor.args);
   const [out, setOut] = useState<RunResult | null>(null);
   const [, setTick] = useState(0);
   const refresh = () => setTick((t) => t + 1);
+
+  useEffect(() => {
+    saveLab(shell, { fileName, code, args });
+  });
+
+  const reset = () => {
+    if (!confirm('Alle Dateien im Labor und der Editor-Inhalt werden auf den Anfangszustand zurückgesetzt.')) return;
+    clearLab();
+    setShell(createShell(LAB_SETUP));
+    setFileName(DEFAULT_EDITOR.fileName);
+    setCode(DEFAULT_EDITOR.code);
+    setArgs(DEFAULT_EDITOR.args);
+    setOut(null);
+  };
 
   const path = () => shell.fs.resolve(fileName, HOME);
 
@@ -71,7 +98,7 @@ export function Lab() {
       <div className="page-head">
         <h1>Freies Labor</h1>
         <p>
-          Ein eigenes kleines Linux zum Experimentieren. Terminal und Editor teilen sich dasselbe Dateisystem: Was du im Editor speicherst, kannst du im Terminal mit <code>bash {fileName}</code> oder nach <code>chmod +x</code> mit <code>./{fileName}</code> starten.
+          Ein eigenes kleines Linux zum Experimentieren. Terminal und Editor teilen sich dasselbe Dateisystem: Was du im Editor speicherst, kannst du im Terminal mit <code>bash {fileName}</code> oder nach <code>chmod +x</code> mit <code>./{fileName}</code> starten. Deine Dateien bleiben in diesem Browser gespeichert.
         </p>
       </div>
       <div className="lab-grid">
@@ -83,7 +110,7 @@ export function Lab() {
             onRun={refresh}
             intro="Willkommen im Labor! Tipp: ls -la, cat notizen.txt, cd projekt, help"
             actions={
-              <button type="button" className="term-btn" onClick={() => { setShell(createShell(LAB_SETUP)); setOut(null); }}>
+              <button type="button" className="term-btn" onClick={reset}>
                 ↺ alles zurücksetzen
               </button>
             }

@@ -26,6 +26,7 @@ export const unit: Unit = {
         {
           type: 'anatomy',
           title: 'Aufbau einer Funktion',
+          lines: true,
           parts: [
             { label: 'Name', color: 'pink', code: 'begruessen() {', note: 'Name, leere Klammern, geschweifte Klammer auf. Die Klammern bleiben immer leer.' },
             { label: 'Körper', color: 'blue', code: '  echo "Hallo, $1!"', note: '`$1` ist hier das erste Argument **der Funktion**.' },
@@ -569,6 +570,7 @@ echo "\${#zeilen[@]} Zeilen"
         {
           type: 'anatomy',
           title: 'backup.sh – Aufbau',
+          lines: true,
           parts: [
             { label: 'Shebang', color: 'gray', code: '#!/usr/bin/env bash', note: 'Sucht `bash` über `$PATH` – läuft auch, wenn Bash nicht in /bin liegt.' },
             {

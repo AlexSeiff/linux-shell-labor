@@ -4,6 +4,14 @@ Lernapp für Linux-Shell-Skripte: acht aufeinander aufbauende Lerneinheiten mit 
 
 **Online:** https://alexseiff.github.io/linux-shell-labor/
 
+Läuft nach dem ersten Besuch auch offline und lässt sich als App installieren.
+
+| Lernen mit Ablaufverfolgung | Skript-Übung mit automatischen Tests |
+|---|---|
+| ![Lektion mit Schritt-für-Schritt-Ablauf](docs/screenshots/ablauf.png) | ![Skript-Übung mit bestandenem Test](docs/screenshots/skript-uebung.png) |
+| **Startseite** | **Freies Labor** |
+| ![Startseite mit allen Lerneinheiten](docs/screenshots/start.png) | ![Labor mit Terminal und Editor](docs/screenshots/labor.png) |
+
 ## Starten
 
 ```bash
@@ -12,10 +20,11 @@ npm run dev        # Entwicklungsserver, öffnet den Browser
 npm run build      # Typprüfung und Produktions-Build nach dist/ (statisch, beliebig hostbar)
 npm test           # Tests der Übungs-Shell und Prüfung aller Übungen
 npm run test:e2e   # UI-Tests mit Playwright (einmalig: npx playwright install chromium)
+SCREENSHOTS=1 npx playwright test screenshots   # README-Bilder neu erzeugen
 npm run typecheck
 ```
 
-Der Fortschritt wird im `localStorage` des Browsers gespeichert und lässt sich auf der Startseite exportieren, importieren und zurücksetzen.
+Fortschritt und Labor-Dateien werden im `localStorage` des Browsers gespeichert. Den Fortschritt kannst du auf der Startseite exportieren, importieren und zurücksetzen.
 
 ## Aufbau
 

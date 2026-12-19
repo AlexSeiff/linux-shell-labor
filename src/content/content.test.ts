@@ -34,6 +34,19 @@ describe('Struktur', () => {
     it(`${u.id}: jede Lektion hat Inhalt`, () => {
       for (const l of u.lessons) expect(l.blocks.length, l.id).toBeGreaterThan(0);
     });
+    it(`${u.id}: mehrzeilige anatomy-Blöcke haben Zeilenumbrüche`, () => {
+      for (const l of u.lessons)
+        for (const b of l.blocks)
+          if (b.type === 'anatomy' && !b.lines) {
+            b.parts.forEach((p, i) => {
+              const next = b.parts[i + 1];
+              if (!next || p.code.endsWith('\n')) return;
+              const endsLine = /(\bdo|\bthen|\belse|\bin|\{|;;|\))\s*$/.test(p.code);
+              const startsLine = /^\s{2,}\S|^(done|fi|esac|\})\b/.test(next.code);
+              expect(endsLine && startsLine, `${l.id} „${b.title}“: zwischen „${p.code}“ und „${next.code}“ fehlt \\n (oder lines: true)`).toBe(false);
+            });
+          }
+    });
     it(`${u.id}: trace-Zeilen liegen im Code`, () => {
       for (const l of u.lessons)
         for (const b of l.blocks)

@@ -40,6 +40,7 @@ echo "Fertig"`,
         {
           type: 'anatomy',
           title: 'Aufbau',
+          lines: true,
           parts: [
             { label: 'Kopf', color: 'green', code: 'for datei in *.txt; do', note: 'Schleifenvariable `datei`, Liste `*.txt` (ein Glob).' },
             { label: 'Körper', color: 'blue', code: '  echo "Sichere $datei"\n  cp "$datei" "$datei.bak"', note: 'Läuft einmal pro Listenelement. `$datei` immer in Anführungszeichen.' },
@@ -201,8 +202,8 @@ done
           parts: [
             { label: 'Start', color: 'green', code: 'for (( i=1;', note: 'Läuft einmal vor dem ersten Durchlauf.' },
             { label: 'Bedingung', color: 'orange', code: ' i<=5;', note: 'Wird vor jedem Durchlauf geprüft. Falsch → Schleife endet.' },
-            { label: 'Schritt', color: 'blue', code: ' i++ )); do', note: 'Läuft nach jedem Durchlauf. `i++` erhöht um 1, `i+=2` um 2.' },
-            { label: 'Körper', color: 'gray', code: '  echo "$i"', note: 'Wie bei jeder for-Schleife.' },
+            { label: 'Schritt', color: 'blue', code: ' i++ )); do\n', note: 'Läuft nach jedem Durchlauf. `i++` erhöht um 1, `i+=2` um 2.' },
+            { label: 'Körper', color: 'gray', code: '  echo "$i"\n', note: 'Wie bei jeder for-Schleife.' },
             { label: 'Ende', color: 'purple', code: 'done', note: '' },
           ],
         },
@@ -450,8 +451,8 @@ echo "Summe 1 bis $n: $summe"
           parts: [
             { label: 'Schleife', color: 'green', code: 'while', note: 'Läuft, solange `read` erfolgreich ist.' },
             { label: 'IFS leeren', color: 'orange', code: ' IFS=', note: 'Leerzeichen am Zeilenanfang und -ende bleiben erhalten.' },
-            { label: 'Zeile lesen', color: 'blue', code: ' read -r zeile; do', note: '`read` liest eine Zeile in `zeile`. `-r` lässt Backslashes in Ruhe. Am Dateiende liefert read Exit-Code 1.' },
-            { label: 'Körper', color: 'gray', code: '  echo "Gelesen: $zeile"', note: 'Einmal pro Zeile.' },
+            { label: 'Zeile lesen', color: 'blue', code: ' read -r zeile; do\n', note: '`read` liest eine Zeile in `zeile`. `-r` lässt Backslashes in Ruhe. Am Dateiende liefert read Exit-Code 1.' },
+            { label: 'Körper', color: 'gray', code: '  echo "Gelesen: $zeile"\n', note: 'Einmal pro Zeile.' },
             { label: 'Eingabe', color: 'pink', code: 'done < einkauf.txt', note: 'Die Umleitung gilt für die ganze Schleife: Jedes `read` holt die nächste Zeile.' },
           ],
         },

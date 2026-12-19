@@ -51,8 +51,11 @@ export type Block =
   | { type: 'cards'; columns?: 2 | 3 | 4; items: { icon?: string; title: string; md: string; tone?: Tone }[] }
   /** Gegenüberstellung von Varianten, z. B. gut/schlecht. */
   | { type: 'compare'; items: { label: string; code?: string; tone: Tone; md: string }[] }
-  /** Farbig markierte Bauteile eines Skripts; die Teile ergeben zusammen das Skript. */
-  | { type: 'anatomy'; title?: string; parts: { label: string; color: Color; code: string; note: string }[] }
+  /**
+   * Farbig markierte Bauteile eines Befehls oder Skripts; die Teile ergeben aneinandergehängt den Code.
+   * `lines: true`: jedes Teil beginnt auf einer neuen Zeile (für mehrzeilige Skripte).
+   */
+  | { type: 'anatomy'; title?: string; lines?: boolean; parts: { label: string; color: Color; code: string; note: string }[] }
   /** Zellen sind Inline-Markdown. */
   | { type: 'table'; head: string[]; rows: string[][] }
   /**
