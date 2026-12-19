@@ -183,7 +183,7 @@ export const unit: Unit = {
             id: 'u01-befehl-3',
             kind: 'predict',
             title: 'Leerzeichen zählen',
-            prompt: 'Was gibt dieser Befehl aus?',
+            prompt: '`echo` gibt einfach seine Argumente als Text aus. Was gibt dieser Befehl aus?',
             code: 'echo   Hallo      Welt',
             expected: 'Hallo Welt',
             options: ['Hallo Welt', 'Hallo      Welt', '  Hallo      Welt', 'HalloWelt'],
@@ -290,7 +290,7 @@ export const unit: Unit = {
             id: 'u01-pfad-3',
             kind: 'fill',
             title: 'Pfade ergänzen',
-            prompt: 'Du stehst in `/home/lernende`. Ergänze die Pfade so, dass beide Befehle die Datei `/etc/hostname` ausgeben – einmal absolut, einmal relativ.',
+            prompt: 'Du stehst in `/home/lernende`. `cat datei` gibt den Inhalt einer Datei aus. Ergänze die Pfade so, dass beide Befehle die Datei `/etc/hostname` ausgeben – einmal absolut, einmal relativ.',
             code: 'cd /home/lernende\ncat {{/etc/hostname}}\ncat {{../../etc/hostname}}',
             hints: ['Der absolute Pfad beginnt mit `/`.', 'Von `lernende` brauchst du zwei Mal `..`, um bei `/` anzukommen.'],
             explanation: '`/etc/hostname` gilt von überall. Relativ geht es von `lernende` über `home` bis `/` und von dort nach `etc`, also `../../etc/hostname`.',
@@ -398,16 +398,16 @@ export const unit: Unit = {
             id: 'u01-nav-2',
             kind: 'terminal',
             title: 'Der versteckte Schatz',
-            prompt: 'Im Ordner `schatzkiste` liegt eine versteckte Datei. Lass dir mit `ls` **alle** Einträge des Ordners anzeigen und gib dann den Inhalt der versteckten Datei mit `cat` aus.',
+            prompt: 'Im Ordner `schatzkiste` liegt eine versteckte Datei. Lass dir mit `ls` **alle** Einträge des Ordners anzeigen und gib dann den Inhalt der versteckten Datei mit `cat` aus (`cat pfad/zur/datei`).',
             setup: {
               files: {
                 'schatzkiste/kiesel.txt': 'Nur Steine.\n',
-                'schatzkiste/.gold': 'Gefunden: 100 Goldmuenzen\n',
+                'schatzkiste/.gold': 'Gefunden: 100 Goldmünzen\n',
               },
             },
             checks: [
               { label: '`ls` mit Option `-a` benutzt', type: 'commandUsed', pattern: '^\\s*ls\\s+(-\\w*a|--all)' },
-              { label: 'Inhalt der versteckten Datei ausgegeben', type: 'outputContains', text: 'Gefunden: 100 Goldmuenzen' },
+              { label: 'Inhalt der versteckten Datei ausgegeben', type: 'outputContains', text: 'Gefunden: 100 Goldmünzen' },
             ],
             solution: ['ls -a schatzkiste', 'cat schatzkiste/.gold'],
             hints: [
@@ -528,6 +528,12 @@ export const unit: Unit = {
           md: '`rm` löscht sofort und endgültig. Es gibt keine Rückfrage und keinen Papierkorb. Prüfe bei `rm -r` den Pfad lieber zweimal – und tippe niemals `rm -r /` oder `rm -r ~`.',
         },
         {
+          type: 'callout',
+          tone: 'tip',
+          title: 'Muster mit *',
+          md: '`*` steht für beliebig viele beliebige Zeichen. Die Shell ersetzt `*.txt` vor dem Start des Befehls durch alle passenden Namen, z. B. `ls *.txt`. Prüfe ein Muster immer erst mit `ls`, bevor du es mit `rm` benutzt.',
+        },
+        {
           type: 'exercise',
           exercise: {
             id: 'u01-dateien-1',
@@ -619,7 +625,7 @@ export const unit: Unit = {
             id: 'u01-dateien-5',
             kind: 'order',
             title: 'Reihenfolge beim Sichern',
-            prompt: 'Bringe die Befehle in eine sinnvolle Reihenfolge: Ordner anlegen, Datei hineinkopieren, prüfen, Original löschen.',
+            prompt: 'Du willst `daten.csv` in den Ordner `backup` auslagern, ohne Daten zu riskieren. Bringe die Befehle in eine sichere Reihenfolge.',
             lines: ['mkdir -p backup', 'cp daten.csv backup/', 'ls backup', 'rm daten.csv'],
             hints: ['Löschen kommt immer zuletzt – erst wenn die Kopie sicher da ist.'],
             explanation: 'Erst wenn `ls backup` zeigt, dass die Kopie existiert, ist das Löschen des Originals ungefährlich.',
@@ -643,17 +649,16 @@ export const unit: Unit = {
           ],
         },
         {
-          type: 'pipeline',
-          input: { label: 'einkauf.txt', text: 'Milch\nBrot\nEier\nButter\nKaffee' },
-          stages: [
-            { cmd: 'head -n 3 einkauf.txt', note: 'die ersten drei Zeilen', out: 'Milch\nBrot\nEier' },
-            { cmd: 'tail -n 2 einkauf.txt', note: 'die letzten zwei Zeilen', out: 'Butter\nKaffee' },
-            { cmd: 'wc -l einkauf.txt', note: 'Zeilen zählen, dahinter der Dateiname', out: '5 einkauf.txt' },
+          type: 'compare',
+          items: [
+            { label: 'head -n 3 einkauf.txt', code: 'Milch\nBrot\nEier', tone: 'info', md: 'Die ersten drei Zeilen der Datei.' },
+            { label: 'tail -n 2 einkauf.txt', code: 'Butter\nKaffee', tone: 'info', md: 'Die letzten zwei Zeilen der Datei.' },
+            { label: 'wc -l einkauf.txt', code: '5 einkauf.txt', tone: 'info', md: 'Anzahl der Zeilen, dahinter der Dateiname.' },
           ],
         },
         {
           type: 'terminalDemo',
-          title: 'wc zählt dreierlei',
+          title: 'wc zählt dreierlei: Zeilen, Wörter, Bytes',
           setup: { files: { 'einkauf.txt': 'Milch\nBrot\nEier\nButter\nKaffee\n' } },
           steps: [
             { cmd: 'cat einkauf.txt', out: 'Milch\nBrot\nEier\nButter\nKaffee' },
@@ -880,7 +885,10 @@ export const unit: Unit = {
               { label: '`bilder/katze.jpg`', type: 'exists', path: 'downloads/bilder/katze.jpg', kind: 'file' },
               { label: '`dokumente/rechnung.pdf`', type: 'exists', path: 'downloads/dokumente/rechnung.pdf', kind: 'file' },
               { label: '`dokumente/vertrag.pdf`', type: 'exists', path: 'downloads/dokumente/vertrag.pdf', kind: 'file' },
-              { label: 'Keine `.jpg` mehr direkt in `downloads`', type: 'notExists', path: 'downloads/urlaub.jpg' },
+              { label: '`urlaub.jpg` liegt nicht mehr direkt in `downloads`', type: 'notExists', path: 'downloads/urlaub.jpg' },
+              { label: '`katze.jpg` liegt nicht mehr direkt in `downloads`', type: 'notExists', path: 'downloads/katze.jpg' },
+              { label: '`rechnung.pdf` liegt nicht mehr direkt in `downloads`', type: 'notExists', path: 'downloads/rechnung.pdf' },
+              { label: '`vertrag.pdf` liegt nicht mehr direkt in `downloads`', type: 'notExists', path: 'downloads/vertrag.pdf' },
               { label: '`setup.tmp` gelöscht', type: 'notExists', path: 'downloads/setup.tmp' },
             ],
             solution: [
@@ -940,7 +948,8 @@ export const unit: Unit = {
               },
             },
             checks: [
-              { label: 'Zeilen gezählt', type: 'outputContains', text: '6 logs/app.log' },
+              { label: 'Zeilen mit `wc -l` gezählt', type: 'commandUsed', pattern: '^\\s*wc\\s+-l\\b' },
+              { label: 'Zeilenzahl 6 ausgegeben', type: 'outputContains', text: '6 ' },
               { label: 'Letzte Zeilen angezeigt', type: 'outputContains', text: 'ERROR Platte voll' },
               { label: 'Sicherung `logs/app.log.bak` angelegt', type: 'fileContains', path: 'logs/app.log.bak', text: 'INFO Stopp' },
             ],

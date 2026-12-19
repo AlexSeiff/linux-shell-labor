@@ -413,7 +413,7 @@ export const unit: Unit = {
             hints: ['Die Option `-x` gibt es auch direkt beim Aufruf von `bash`.', '`bash -x rabatt.sh`'],
             solution: ['bash -x rabatt.sh'],
             checks: [
-              { label: 'Mit bash -x ausgeführt', type: 'commandUsed', pattern: 'bash\\s+-x\\s+rabatt\\.sh' },
+              { label: 'Mit bash -x ausgeführt', type: 'commandUsed', pattern: 'bash\\s+-x\\s+(\\./)?rabatt\\.sh' },
               { label: 'Endpreis ausgegeben', type: 'outputContains', text: 'Endpreis: 68' },
             ],
             explanation: 'Im Trace steht `+ endpreis=68`: 80 · 15 / 100 = 12, 80 − 12 = 68. `bash -x` ist der schnellste Weg, ein fremdes Skript zu verstehen, weil du nichts daran ändern musst.',
@@ -793,7 +793,7 @@ export const unit: Unit = {
             hints: [
               '`mkdir -p "$ziel"` legt auch Elternordner an und meckert nicht, wenn es den Ordner schon gibt.',
               'Schleife: `for datei in "$quelle"/*; do` … `done`. Mit `[[ -f "$datei" ]] || continue` überspringst du Ordner.',
-              'Zähler: vor der Schleife `anzahl=0`, darin `anzahl=$((anzahl + 1))`.',
+              '`$(basename "$datei")` liefert nur den Dateinamen ohne Ordner. Zähler: vor der Schleife `anzahl=0`, darin `anzahl=$((anzahl + 1))`.',
             ],
             explanation: 'Das Muster `"$quelle"/*` liefert auch den Unterordner `alt`. Ohne die Prüfung mit `-f` würde `cp` daran scheitern, und `set -e` bräche das Skript ab. `((anzahl++))` ist hier tückisch: Beim Wert 0 ist sein Exit-Code 1, und `set -e` beendet das Skript.',
           },
@@ -819,7 +819,7 @@ export const unit: Unit = {
             kind: 'script',
             title: 'Stufe 3: Datum im Dateinamen',
             fileName: 'backup.sh',
-            prompt: 'Jede Kopie bekommt das Datum vor der Endung: aus `plan.txt` wird `plan_2026-12-15.txt`. Das Datum kommt aus dem optionalen dritten Argument, sonst aus `date +%F`. Gib pro Datei `kopiert: ALT -> NEU` aus.',
+            prompt: 'Jede Kopie bekommt das Datum vor der Endung: aus `plan.txt` wird `plan_2026-12-15.txt`. Das Datum kommt aus dem optionalen dritten Argument, sonst aus `date +%F` (liefert das heutige Datum als `JJJJ-MM-TT`). Gib pro Datei `kopiert: ALT -> NEU` aus.',
             setup: { files: PROJEKT },
             starter: BACKUP_2,
             solution: BACKUP_3,
@@ -1007,7 +1007,7 @@ export const unit: Unit = {
         },
         {
           type: 'text',
-          md: 'Ein **Trockenlauf** (englisch *dry run*) zeigt, was ein Skript tun würde, ohne es zu tun. Bei allem, was löscht oder überschreibt, sollte das der Standard sein. `find ORDNER -type f -name \'*.tmp\'` sucht rekursiv alle passenden Dateien. Das Muster steht in Anführungszeichen, damit **find** es auswertet und nicht schon die Shell.',
+          md: 'Ein **Trockenlauf** (englisch *dry run*) zeigt, was ein Skript tun würde, ohne es zu tun. Bei allem, was löscht oder überschreibt, sollte das der Standard sein. `find ORDNER -type f -name \'*.tmp\'` sucht rekursiv – also auch in allen Unterordnern – nach passenden Namen, `-type f` beschränkt die Suche auf Dateien. Das Muster steht in Anführungszeichen, damit **find** es auswertet und nicht schon die Shell.',
         },
         {
           type: 'exercise',
@@ -1191,7 +1191,7 @@ export const unit: Unit = {
           title: 'Felder mit IFS=: einlesen',
           code: "while IFS=: read -r name _ uid _ info _ shell; do\n  echo \"$name hat UID $uid\"\ndone <<'EOF'\nroot:x:0:0:root:/root:/bin/bash\nlena:x:1000:1000:Lena Berg:/home/lena:/bin/bash\nEOF",
           steps: [
-            { line: 1, note: '`IFS=:` gilt nur für dieses `read`: Es trennt an Doppelpunkten. `_` nimmt unwichtige Felder auf.', vars: { name: 'root', uid: '0', info: 'root', shell: '/bin/bash' }, out: '' },
+            { line: 1, note: '`IFS` legt fest, an welchen Zeichen `read` eine Zeile in Felder trennt. `IFS=:` gilt nur für dieses `read`: Es trennt an Doppelpunkten. `_` nimmt unwichtige Felder auf.', vars: { name: 'root', uid: '0', info: 'root', shell: '/bin/bash' }, out: '' },
             { line: 2, note: 'erste Zeile ausgeben', vars: { name: 'root', uid: '0', info: 'root', shell: '/bin/bash' }, out: 'root hat UID 0' },
             { line: 1, note: 'zweite Zeile – das Leerzeichen in „Lena Berg“ stört nicht', vars: { name: 'lena', uid: '1000', info: 'Lena Berg', shell: '/bin/bash' }, out: 'root hat UID 0' },
             { line: 2, note: 'ausgeben', vars: { name: 'lena', uid: '1000', info: 'Lena Berg', shell: '/bin/bash' }, out: 'root hat UID 0\nlena hat UID 1000' },
@@ -1267,7 +1267,7 @@ export const unit: Unit = {
             kind: 'script',
             title: 'Stufe 2: Der Report',
             fileName: 'benutzer.sh',
-            prompt: 'Erstelle einen Report:\n\n- `Benutzer gesamt: N` (alle Zeilen)\n- `Echte Benutzer: N` (UID ≥ 1000)\n- `Shells:` und darunter je Shell `  ANZAHL SHELL`, häufigste zuerst',
+            prompt: 'Erstelle einen Report:\n\n- `Benutzer gesamt: N` (alle Zeilen)\n- `Echte Benutzer: N` (UID ≥ 1000)\n- `Shells:` und darunter je Shell eine Zeile aus zwei Leerzeichen, Anzahl, Leerzeichen und Shell, z. B. `  4 /bin/bash` – häufigste zuerst',
             setup: { files: { 'benutzer.txt': BENUTZER, 'klein.txt': BENUTZER_KLEIN } },
             starter: '#!/bin/bash\nset -euo pipefail\ndatei="${1:-/etc/passwd}"\n\necho "Benutzer gesamt: $(wc -l < "$datei")"\n# echte Benutzer zählen\n# Shells zählen\n',
             solution: "#!/bin/bash\nset -euo pipefail\ndatei=\"${1:-/etc/passwd}\"\n\necho \"Benutzer gesamt: $(wc -l < \"$datei\")\"\n\nechte=0\nwhile IFS=: read -r _ _ uid _; do\n  if (( uid >= 1000 )); then\n    echte=$((echte + 1))\n  fi\ndone < \"$datei\"\necho \"Echte Benutzer: $echte\"\n\necho \"Shells:\"\ncut -d: -f7 \"$datei\" | sort | uniq -c | sort -rn | while read -r anzahl shell; do\n  printf '  %d %s\\n' \"$anzahl\" \"$shell\"\ndone\n",

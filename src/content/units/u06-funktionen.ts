@@ -55,7 +55,7 @@ begruessen Ben`,
         {
           type: 'compare',
           items: [
-            { label: 'Üblich', code: 'sichern() {\n  cp "$1" "$1.bak"\n}', tone: 'ok', md: 'Funktioniert in jeder POSIX-Shell.' },
+            { label: 'Üblich', code: 'sichern() {\n  cp "$1" "$1.bak"\n}', tone: 'ok', md: 'Funktioniert auch in anderen Shells wie `sh`.' },
             { label: 'Bash-Schreibweise', code: 'function sichern {\n  cp "$1" "$1.bak"\n}', tone: 'neutral', md: 'Gleiche Wirkung, nur in Bash. Wähle eine Form und bleib dabei.' },
           ],
         },
@@ -162,7 +162,7 @@ echo "außen: $name, zaehler: $zaehler"`,
               label: 'Ohne local',
               code: 'i=99\nzaehle() {\n  for i in 1 2 3; do :; done\n}\nzaehle\necho "$i"   # 3 – überschrieben!',
               tone: 'err',
-              md: 'Die Funktion verändert unbemerkt eine Variable des Hauptprogramms.',
+              md: 'Die Funktion verändert unbemerkt eine Variable des Hauptprogramms. (`:` ist ein Befehl, der nichts tut – ein Platzhalter für den Körper.)',
             },
             {
               label: 'Mit local',
@@ -333,7 +333,7 @@ echo "Code: $?"`,
             answer: 0,
             hints: ['`return` und `exit` kennen nur Zahlen.'],
             explanation:
-              'Texte gibt eine Funktion über ihre Ausgabe zurück, `$( )` fängt sie ein. `return` liefert nur einen Statuscode, `exit` würde sogar das Skript beenden. Die letzte Variante setzt nur eine Umgebungsvariable für den Befehl `bericht.txt`.',
+              'Texte gibt eine Funktion über ihre Ausgabe zurück, `$( )` fängt sie ein. `return` liefert nur einen Statuscode, `exit` würde sogar das Skript beenden. Die letzte Variante ruft die Funktion gar nicht auf: Sie setzt `name` auf den Text „dateiname_ohne_endung“ – und das nur für den Befehl `bericht.txt`, den es nicht gibt.',
           },
         },
         {
@@ -364,7 +364,7 @@ echo "Summe: $?"`,
             title: 'Gerade-Test als Funktion',
             fileName: 'paritaet.sh',
             prompt:
-              'Schreibe in `paritaet.sh` eine Funktion `ist_gerade`, die **nichts ausgibt**, sondern per Exit-Code antwortet (0 = gerade). Das Skript ruft sie für jedes Argument auf und gibt `<zahl>: gerade` oder `<zahl>: ungerade` aus.',
+              'Schreibe in `paritaet.sh` eine Funktion `ist_gerade`, die **nichts ausgibt**, sondern per Exit-Code antwortet (0 = gerade). Das Skript ruft sie für jedes Argument mit `if` auf und gibt `<zahl>: gerade` oder `<zahl>: ungerade` aus.',
             starter: `#!/bin/bash
 ist_gerade() {
   echo "gerade"
@@ -580,12 +580,12 @@ echo "\${#zeilen[@]} Zeilen"
               note: 'Was tut das Skript, wie ruft man es auf? Das Erste, was andere lesen.',
             },
             { label: 'Sicherheitsnetz', color: 'red', code: 'set -euo pipefail', note: 'Bei Fehlern abbrechen statt blind weitermachen. Details unten.' },
-            { label: 'Konstanten', color: 'orange', code: 'readonly HEUTE="$(date +%F)"', note: 'Feste Werte oben, in GROSSBUCHSTABEN, mit `readonly` gegen Überschreiben geschützt.' },
+            { label: 'Konstanten', color: 'orange', code: 'readonly HEUTE="$(date +%F)"', note: 'Feste Werte oben, in GROSSBUCHSTABEN, mit `readonly` gegen Überschreiben geschützt. `date +%F` liefert das heutige Datum, z. B. `2026-12-19`.' },
             {
               label: 'Funktionen',
               color: 'blue',
               code: 'usage() {\n  echo "Aufruf: $0 DATEI ZIELORDNER" >&2\n}\n\nsichern() {\n  local datei=$1 ziel=$2\n  cp "$datei" "$ziel/$HEUTE-$(basename "$datei")"\n}',
-              note: 'Jede Aufgabe eine Funktion mit `local`-Variablen.',
+              note: 'Jede Aufgabe eine Funktion mit `local`-Variablen. `>&2` schickt die Hilfe auf den Fehlerkanal – mehr dazu in der nächsten Lektion.',
             },
             {
               label: 'main',
@@ -612,11 +612,15 @@ echo "\${#zeilen[@]} Zeilen"
         {
           type: 'compare',
           items: [
-            { label: 'Ohne set -u', code: 'ordner="daten"\nrm -rf "$ordnr/"', tone: 'err', md: 'Tippfehler: `$ordnr` ist leer → `rm -rf "/"`. Katastrophe.' },
-            { label: 'Mit set -u', code: 'set -u\nordner="daten"\nrm -rf "$ordnr/"', tone: 'ok', md: '„ordnr: unbound variable“ – Abbruch, bevor etwas passiert. Absichtlich optionale Werte schreibst du als `${1:-}`.' },
+            { label: 'Ohne set -u', code: 'ordner="daten"\nrm -rf "$ordnr"/*', tone: 'err', md: 'Tippfehler: `$ordnr` ist leer → `rm -rf /*` löscht alles, was du löschen darfst. Katastrophe.' },
+            { label: 'Mit set -u', code: 'set -u\nordner="daten"\nrm -rf "$ordnr"/*', tone: 'ok', md: '„ordnr: unbound variable“ – Abbruch, bevor etwas passiert. Absichtlich optionale Werte schreibst du als `${1:-}`.' },
           ],
         },
         { type: 'heading', text: 'set -o pipefail: Fehler in Pipes sehen' },
+        {
+          type: 'text',
+          md: 'Zur Erinnerung: In einer **Pipe** `a | b` wird die Ausgabe von `a` zur Eingabe von `b`. Ausführlich kommt das in Einheit 7.',
+        },
         {
           type: 'compare',
           items: [
@@ -733,7 +737,7 @@ echo "mit: $?"`,
             title: 'Sicherheitsnetz einziehen',
             fileName: 'kopie.sh',
             prompt:
-              'Dieses Skript meldet „Kopiert“, auch wenn `cp` scheitert, und läuft ohne Argument einfach weiter. Mach es robust: Es soll beim ersten Fehler und bei einem fehlenden Argument sofort mit Exit-Code `1` abbrechen.',
+              'Dieses Skript meldet „Kopiert“, auch wenn `cp` scheitert, und läuft ohne Argument einfach weiter. Mach es mit den `set`-Optionen aus dieser Lektion robust: Es soll beim ersten Fehler und bei einem fehlenden Argument sofort mit Exit-Code `1` abbrechen.',
             setup: { files: { 'da.txt': 'Inhalt\n' } },
             starter: `#!/bin/bash
 quelle="$1"
@@ -1038,7 +1042,7 @@ Anzahl: <n>
 Summe: <summe>
 Minimum: <min>
 Maximum: <max>
-Durchschnitt: <ganzzahliger Durchschnitt>
+Durchschnitt: <Durchschnitt, auf ganze Zahl abgerundet>
 \`\`\`
 
 Nutze Funktionen (z. B. \`summe\`, \`minimum\`, \`maximum\`), die ihr Ergebnis per \`echo\` zurückgeben. Erlaubt sind nur Zahlen aus Ziffern (0, 1, 2, …).

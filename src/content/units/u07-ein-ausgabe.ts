@@ -141,7 +141,7 @@ export const unit: Unit = {
             id: 'u07-umleitung-4',
             kind: 'terminal',
             title: 'Eingabe aus einer Datei',
-            prompt: 'In `namen.txt` stehen Namen durcheinander. Sortiere sie mit `sort`, wobei `sort` die Datei über **stdin** (`<`) bekommt. Schreibe das Ergebnis nach `sortiert.txt`.',
+            prompt: 'In `namen.txt` stehen Namen durcheinander. Sortiere sie mit `sort` (gibt Zeilen alphabetisch sortiert aus), wobei `sort` die Datei über **stdin** (`<`) bekommt. Schreibe das Ergebnis nach `sortiert.txt`.',
             setup: { files: { 'namen.txt': 'Zoe\nAli\nMax\nBea\n' } },
             hints: [
               'Du brauchst zwei Umleitungen in einem Befehl: eine für die Eingabe, eine für die Ausgabe.',
@@ -263,7 +263,7 @@ export const unit: Unit = {
             id: 'u07-stderr-4',
             kind: 'predict',
             title: 'Die Reihenfolge-Falle',
-            prompt: 'Die Funktion schreibt eine Zeile auf stdout und eine auf stderr. Was erscheint insgesamt auf stdout?',
+            prompt: 'Die Funktion schreibt eine Zeile auf stdout und eine auf stderr. Was erscheint insgesamt im Terminal?',
             code: 'melde() {\n  echo "Start"\n  echo "Achtung" >&2\n}\nmelde 2>&1 > log.txt\necho "---"\ncat log.txt',
             expected: 'Achtung\n---\nStart',
             options: ['---\nStart\nAchtung', 'Achtung\n---\nStart', '---\nStart', 'Start\nAchtung\n---'],
@@ -306,7 +306,7 @@ export const unit: Unit = {
         },
         {
           type: 'text',
-          md: '`grep` ist der Filter: Er gibt nur die Zeilen aus, die ein **Muster** enthalten. Das Muster ist ein regulärer Ausdruck – im einfachsten Fall ein Wort.',
+          md: '`grep` ist der Filter: Er gibt nur die Zeilen aus, die ein **Muster** enthalten. Das Muster ist ein **regulärer Ausdruck**: ein Suchtext, in dem manche Zeichen eine Sonderbedeutung haben. Im einfachsten Fall ist es ein Wort. `^` steht für den Zeilenanfang, `$` für das Zeilenende: `grep \'^2026\'` findet nur Zeilen, die mit `2026` beginnen.',
         },
         {
           type: 'table',
@@ -341,7 +341,7 @@ export const unit: Unit = {
             hints: ['grep hat eine Option, die Groß- und Kleinschreibung gleich behandelt.', '`grep -i error app.log > fehler.txt`'],
             solution: ['grep -i error app.log > fehler.txt'],
             checks: [
-              { label: 'grep mit -i benutzt', type: 'commandUsed', pattern: 'grep\\s+(-\\w*i\\w*\\s+)' },
+              { label: 'grep mit -i benutzt', type: 'commandUsed', pattern: 'grep\\s(.*\\s)?(-\\w*i\\w*|--ignore-case)(\\s|$)' },
               { label: 'fehler.txt enthält die drei Fehlerzeilen', type: 'fileEquals', path: 'fehler.txt', text: '2026-12-15 08:07:44 ERROR auth: Anmeldung fehlgeschlagen (max)\n2026-12-15 08:07:59 error auth: Token abgelaufen\n2026-12-15 08:12:30 ERROR db: Verbindung verloren\n' },
             ],
             explanation: 'Ohne `-i` hättest du die Zeile mit `error` verpasst. In echten Logs ist die Schreibweise oft uneinheitlich – `-i` ist dort fast immer eine gute Idee.',
@@ -482,7 +482,7 @@ export const unit: Unit = {
             expected: '10\n100\n2\n9',
             options: ['2\n9\n10\n100', '10\n100\n2\n9', '100\n10\n9\n2', '9\n2\n100\n10'],
             hints: ['Ohne `-n` vergleicht sort Zeichen für Zeichen von links.'],
-            explanation: 'Alphabetisch zählt zuerst das erste Zeichen: `1` < `2` < `9`. Bei `10` und `100` entscheidet die Länge. Für Zahlen brauchst du `sort -n`.',
+            explanation: 'Alphabetisch zählt zuerst das erste Zeichen: `1` < `2` < `9`. `10` ist der Anfang von `100`, darum steht das kürzere zuerst. Für Zahlen brauchst du `sort -n`.',
           },
         },
         {
@@ -536,7 +536,7 @@ export const unit: Unit = {
             id: 'u07-sort-5',
             kind: 'terminal',
             title: 'Wie viele verschiedene?',
-            prompt: 'Speichere in `anzahl.txt` nur die Zahl, wie viele **verschiedene** Namen in `besucher.txt` vorkommen – ohne Dateinamen dahinter.',
+            prompt: 'Speichere in `anzahl.txt` nur die Zahl, wie viele **verschiedene** Namen in `besucher.txt` vorkommen – ohne Dateinamen dahinter. Benutze eine Pipeline.',
             setup: { files: { 'besucher.txt': BESUCHER } },
             hints: ['Erst Duplikate entfernen, dann Zeilen zählen.', '`sort -u besucher.txt | wc -l > anzahl.txt`'],
             solution: ['sort -u besucher.txt | wc -l > anzahl.txt'],
@@ -608,10 +608,14 @@ export const unit: Unit = {
           title: 'awk: Spalte summieren',
           parts: [
             { label: 'Programm', color: 'gray', code: 'awk ', note: 'liest Zeile für Zeile und zerlegt jede an Leerraum in Felder $1, $2 …' },
-            { label: 'pro Zeile', color: 'teal', code: "'{ s += $10 }", note: 'für jede Zeile: Feld 10 (die Bytes) auf s addieren' },
+            { label: 'pro Zeile', color: 'teal', code: "'{ s += $10 }", note: 'für jede Zeile: Feld 10 (die Bytes) auf s addieren. $10 ist hier ein awk-Feld, keine Shell-Variable – die einfachen Anführungszeichen schützen es vor der Shell' },
             { label: 'am Ende', color: 'pink', code: " END { print s }'", note: 'nach der letzten Zeile die Summe ausgeben' },
             { label: 'Eingabe', color: 'blue', code: ' access.log', note: 'die Datei mit den Zugriffen' },
           ],
+        },
+        {
+          type: 'text',
+          md: 'Mit `-F` wählst du ein anderes Trennzeichen: `awk -F, \'{print $2}\' kunden.csv` gibt die Namen aus. Ein Muster in `/…/` vor dem Block wählt Zeilen aus: `awk \'/ERROR/ {print $2}\' app.log` bearbeitet nur die Fehlerzeilen.',
         },
         {
           type: 'compare',
@@ -926,7 +930,7 @@ export const unit: Unit = {
             id: 'u07-praxis-2',
             kind: 'terminal',
             title: 'Statuscodes zählen',
-            prompt: 'Feld 9 in `access.log` ist der HTTP-Statuscode. Zähle, wie oft jeder Code vorkommt, sortiert nach dem Code (kleinster zuerst), und speichere das Ergebnis in `status.txt`.',
+            prompt: 'Feld 9 in `access.log` ist der HTTP-Statuscode. Zähle, wie oft jeder Code vorkommt, sortiert nach dem Code (kleinster zuerst), und speichere das Ergebnis im Format von `uniq -c` in `status.txt`.',
             setup: { files: { 'access.log': ACCESS_LOG } },
             hints: ['Wie die Top-N-Kette, aber ohne den zweiten `sort` und ohne `head`.', "`awk '{print $9}' access.log | sort | uniq -c > status.txt`"],
             solution: ["awk '{print $9}' access.log | sort | uniq -c > status.txt"],

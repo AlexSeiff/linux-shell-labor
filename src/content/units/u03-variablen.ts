@@ -151,6 +151,10 @@ export const unit: Unit = {
           ],
         },
         {
+          type: 'text',
+          md: '`bash -c \'befehl\'` startet eine neue Bash als Kind-Prozess, führt darin nur diesen einen Befehl aus und beendet sie wieder. So siehst du schnell, was ein Kind von deiner Shell mitbekommt.',
+        },
+        {
           type: 'terminalDemo',
           title: 'Ohne und mit export',
           steps: [
@@ -175,7 +179,7 @@ export const unit: Unit = {
           type: 'callout',
           tone: 'tip',
           title: 'Nur für einen Befehl',
-          md: 'Schreibst du die Zuweisung direkt vor einen Befehl, gilt sie nur für ihn: `LANG=C sort liste.txt`. Deine Shell bleibt unverändert.',
+          md: 'Schreibst du die Zuweisung direkt vor einen Befehl, gilt sie nur für ihn: `PROJEKT=test bash zeige.sh`. Deine Shell bleibt unverändert.',
         },
         {
           type: 'exercise',
@@ -213,7 +217,7 @@ export const unit: Unit = {
             id: 'u03-env-3',
             kind: 'terminal',
             title: 'Weitergeben',
-            prompt: 'Das Skript `zeige.sh` gibt `Projekt: $PROJEKT` aus. Sorge dafür, dass es `Projekt: shell-labor` anzeigt, und starte es mit `bash zeige.sh`.',
+            prompt: 'Das Skript `zeige.sh` gibt `Projekt: $PROJEKT` aus. Setze `PROJEKT` **in deiner Shell** auf `shell-labor`, sodass das Skript `Projekt: shell-labor` anzeigt. Starte es danach mit `bash zeige.sh`.',
             setup: { files: { 'zeige.sh': '#!/bin/bash\necho "Projekt: $PROJEKT"\n' } },
             checks: [
               { label: '`PROJEKT` ist gesetzt', type: 'var', name: 'PROJEKT', value: 'shell-labor' },
@@ -247,7 +251,7 @@ export const unit: Unit = {
         { type: 'diagram', name: 'quoting', caption: 'Drei Schreibweisen, drei Ergebnisse' },
         {
           type: 'text',
-          md: 'Nach dem Einsetzen eines Werts zerlegt die Shell ihn an Leerzeichen in einzelne Wörter – das heißt **Word-Splitting**. Doppelte Anführungszeichen verhindern das. Einfache Anführungszeichen verhindern zusätzlich jedes Einsetzen.',
+          md: 'Nach dem Einsetzen eines Werts zerlegt die Shell ihn an Leerzeichen in einzelne Wörter – das heißt **Word-Splitting**. Doppelte Anführungszeichen verhindern das. Einfache Anführungszeichen verhindern zusätzlich jedes Einsetzen.\n\nIn den Beispielen hilft `printf \'[%s]\\n\' …`: Es gibt jedes Argument in eckigen Klammern auf einer eigenen Zeile aus. So siehst du, wie viele Wörter entstanden sind.',
         },
         {
           type: 'compare',
@@ -398,7 +402,7 @@ export const unit: Unit = {
           parts: [
             { label: 'Variable', color: 'blue', code: 'anzahl', note: 'Hierhin kommt das Ergebnis.' },
             { label: 'Start', color: 'purple', code: '=$(', note: '`$(` startet die Befehlssubstitution.' },
-            { label: 'Befehl', color: 'teal', code: 'wc -l < gaeste.txt', note: 'Läuft zuerst. Seine Ausgabe wird eingefangen.' },
+            { label: 'Befehl', color: 'teal', code: 'wc -l < gaeste.txt', note: 'Läuft zuerst. `< gaeste.txt` gibt `wc` die Datei als Eingabe. Die Ausgabe wird eingefangen.' },
             { label: 'Ende', color: 'purple', code: ')', note: 'Schließt ab. Zeilenumbrüche am Ende werden entfernt.' },
           ],
         },
@@ -416,7 +420,7 @@ export const unit: Unit = {
           items: [
             { label: '$( ) – Befehl', code: 'ort=$(pwd)', tone: 'ok', md: 'Führt einen Befehl aus und setzt seine **Ausgabe** ein.' },
             { label: '$(( )) – Rechnung', code: 'summe=$((3 + 4))', tone: 'ok', md: 'Rechnet mit ganzen Zahlen und setzt das **Ergebnis** ein.' },
-            { label: 'Backticks – veraltet', code: 'ort=`pwd`', tone: 'warn', md: 'Alte Schreibweise für `$( )`. Schwer lesbar und nicht verschachtelbar – meide sie.' },
+            { label: 'Backticks – veraltet', code: 'ort=`pwd`', tone: 'warn', md: 'Alte Schreibweise für `$( )`. Schwer lesbar und nur mühsam verschachtelbar – meide sie.' },
           ],
         },
         {
@@ -686,8 +690,8 @@ export const unit: Unit = {
         {
           type: 'compare',
           items: [
-            { label: 'Dateiname aus Pfad', code: 'pfad="/var/log/syslog"\necho "${pfad##*/}"', tone: 'ok', md: 'Ergebnis `syslog` – wie `basename`, aber ohne neuen Prozess.' },
-            { label: 'Ordner aus Pfad', code: 'pfad="/var/log/syslog"\necho "${pfad%/*}"', tone: 'ok', md: 'Ergebnis `/var/log` – wie `dirname`.' },
+            { label: 'Dateiname aus Pfad', code: 'pfad="/var/log/syslog"\necho "${pfad##*/}"', tone: 'ok', md: 'Ergebnis `syslog` – wie der Befehl `basename`, aber ohne neuen Prozess.' },
+            { label: 'Ordner aus Pfad', code: 'pfad="/var/log/syslog"\necho "${pfad%/*}"', tone: 'ok', md: 'Ergebnis `/var/log` – wie der Befehl `dirname`.' },
             { label: 'Standardwert', code: 'name="${1:-Welt}"\necho "Hallo, $name."', tone: 'info', md: 'Ohne Argument: `Hallo, Welt.` – mit Argument `Ada`: `Hallo, Ada.`' },
           ],
         },
@@ -837,7 +841,7 @@ export const unit: Unit = {
         {
           type: 'callout',
           tone: 'info',
-          md: 'In allen drei Aufgaben gilt die Faustregel: Variablen in doppelte Anführungszeichen. Die Tests prüfen auch Namen mit Leerzeichen.',
+          md: 'In allen drei Aufgaben gilt die Faustregel: Variablen in doppelte Anführungszeichen. Der Zeilenzähler wird auch mit einem Dateinamen mit Leerzeichen getestet.',
         },
         {
           type: 'exercise',

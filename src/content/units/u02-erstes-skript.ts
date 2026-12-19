@@ -47,7 +47,7 @@ export const unit: Unit = {
         { type: 'heading', text: 'Dateien ohne Editor schreiben' },
         {
           type: 'text',
-          md: 'Im Labor gibt es keinen Editor. Du schreibst Dateien mit **Umleitungen**: `>` leitet die Ausgabe eines Befehls in eine Datei um, statt sie anzuzeigen.',
+          md: 'Im Labor gibt es keinen Editor. `echo "Text"` gibt Text aus. Mit einer **Umleitung** landet diese Ausgabe in einer Datei: `>` leitet die Ausgabe eines Befehls in eine Datei um, statt sie anzuzeigen.',
         },
         {
           type: 'compare',
@@ -63,7 +63,7 @@ export const unit: Unit = {
             { label: 'Befehl', color: 'teal', code: 'cat', note: '`cat` gibt aus, was es bekommt.' },
             { label: 'Ziel', color: 'orange', code: ' > hallo.sh', note: 'Die Ausgabe landet in `hallo.sh`.' },
             { label: 'Here-Doc-Start', color: 'purple', code: " <<'EOF'\n", note: 'Alles bis zur Endmarke ist Eingabe. Die Anführungszeichen um `EOF` verhindern, dass `$` darin ersetzt wird.' },
-            { label: 'Inhalt', color: 'blue', code: '#!/bin/bash\necho "Hallo"\n', note: 'Diese Zeilen kommen 1:1 in die Datei.' },
+            { label: 'Inhalt', color: 'blue', code: '#!/bin/bash\necho "Hallo"\n', note: 'Diese Zeilen kommen 1:1 in die Datei. Was `#!/bin/bash` bedeutet, erfährst du in der nächsten Lektion.' },
             { label: 'Endmarke', color: 'purple', code: 'EOF', note: 'Muss allein am Zeilenanfang stehen.' },
           ],
         },
@@ -127,7 +127,7 @@ export const unit: Unit = {
             id: 'u02-skript-4',
             kind: 'terminal',
             title: 'Zeile für Zeile',
-            prompt: 'Lege mit `echo` und Umleitungen die Datei `moin.sh` mit genau diesen zwei Zeilen an:\n\n1. `#!/bin/bash`\n2. `echo "Moin"`\n\nStarte sie danach mit `bash moin.sh`.',
+            prompt: 'Lege mit `echo` und Umleitungen die Datei `moin.sh` mit genau diesen zwei Zeilen an:\n\n1. `#!/bin/bash`\n2. `echo "Moin"`\n\nStarte sie danach mit `bash moin.sh`.\n\nTipp: Setze den Text hinter `echo` jeweils in einfache Anführungszeichen `\'…\'`. Dann landet er Zeichen für Zeichen in der Datei.',
             checks: [
               { label: 'Zeile 1: Shebang', type: 'fileContains', path: 'moin.sh', text: '#!/bin/bash' },
               { label: 'Zeile 2: echo-Befehl', type: 'fileContains', path: 'moin.sh', text: 'echo "Moin"' },
@@ -135,7 +135,7 @@ export const unit: Unit = {
             ],
             solution: ["echo '#!/bin/bash' > moin.sh", "echo 'echo \"Moin\"' >> moin.sh", 'bash moin.sh'],
             hints: [
-              'Setze den Text in einfache Anführungszeichen, dann bleiben `!` und `"` unverändert.',
+              'Die erste Zeile legt die Datei mit `>` an, die zweite hängt mit `>>` an.',
               "`echo '#!/bin/bash' > moin.sh` und `echo 'echo \"Moin\"' >> moin.sh`",
             ],
             explanation: 'Die erste Zeile legt die Datei mit `>` an, die zweite hängt mit `>>` an. In einfachen Anführungszeichen interpretiert die Shell nichts – auch nicht das `!` oder die doppelten Anführungszeichen.',
@@ -192,7 +192,7 @@ export const unit: Unit = {
           type: 'compare',
           items: [
             { label: 'Fester Pfad', code: '#!/bin/bash', tone: 'ok', md: 'Der Klassiker. Funktioniert überall, wo Bash unter `/bin/bash` liegt.' },
-            { label: 'Über env', code: '#!/usr/bin/env bash', tone: 'ok', md: 'Sucht `bash` im PATH. Praktisch, wenn Bash woanders installiert ist (z. B. macOS mit Homebrew).' },
+            { label: 'Über env', code: '#!/usr/bin/env bash', tone: 'ok', md: 'Sucht `bash` in den Ordnern des PATH (mehr dazu in der Lektion „Der PATH“). Praktisch, wenn Bash woanders installiert ist (z. B. macOS mit Homebrew).' },
             { label: 'Falsch herum', code: '!#/bin/bash', tone: 'err', md: 'Kein Shebang, sondern ein Befehl `!#/bin/bash` – führt zu einem Fehler.' },
           ],
         },
@@ -301,7 +301,7 @@ export const unit: Unit = {
         },
         {
           type: 'text',
-          md: 'Pro Gruppe zählst du die Werte zusammen: `rwx` = 4+2+1 = **7**, `r-x` = 4+1 = **5**, `r--` = **4**. So wird `rwxr-xr--` zu `754`.',
+          md: 'Pro Gruppe zählst du die Werte zusammen: `rwx` = 4+2+1 = **7**, `r-x` = 4+1 = **5**, `r--` = **4**. So wird `rwxr-xr--` zu `754`. Es geht auch mit Buchstaben: `chmod +x datei` fügt das Ausführungsrecht hinzu, `chmod -x datei` nimmt es wieder weg.',
         },
         {
           type: 'compare',
@@ -397,7 +397,7 @@ export const unit: Unit = {
             ],
             solution: ['chmod +x backup.sh', './backup.sh'],
             hints: ['`chmod +x` fügt das Ausführungsrecht hinzu.', '`chmod +x backup.sh`, dann `./backup.sh`'],
-            explanation: '`chmod +x` setzt das `x`-Recht für alle drei Gruppen (gemäß der Voreinstellung). Danach startet `./backup.sh` direkt.',
+            explanation: '`chmod +x` ohne Angabe einer Gruppe setzt das `x`-Recht in der Regel für Besitzer, Gruppe und andere. Danach startet `./backup.sh` direkt.',
           },
         },
         {
@@ -444,8 +444,8 @@ export const unit: Unit = {
         {
           type: 'flow',
           steps: [
-            { icon: '🔐', title: 'Rechte prüfen', text: 'Hat die Datei das `x`-Recht?' },
             { icon: '🍴', title: 'fork', text: 'Die Shell erzeugt einen Kind-Prozess.' },
+            { icon: '🔐', title: 'Rechte prüfen', text: 'Der Kernel (Kern des Betriebssystems) prüft das `x`-Recht.' },
             { icon: '📜', title: 'Kernel liest #!', text: 'Er findet `/bin/bash` in Zeile 1.' },
             { icon: '🐚', title: 'Interpreter', text: 'Eine neue Bash startet mit dem Skript.' },
             { icon: '▶️', title: 'Zeilen', text: 'Sie führt Zeile für Zeile aus.' },
@@ -476,7 +476,7 @@ export const unit: Unit = {
             id: 'u02-start-1',
             kind: 'predict',
             title: 'bash oder source?',
-            prompt: '`farbe.sh` enthält nur die Zeile `farbe=blau`. Was wird ausgegeben?',
+            prompt: '`farbe.sh` enthält nur die Zeile `farbe=blau`. Sie setzt eine **Variable** namens `farbe`; `$farbe` liest ihren Wert, eine nicht gesetzte Variable ist leer (mehr dazu in Einheit 3). Was wird ausgegeben?',
             setup: { files: { 'farbe.sh': 'farbe=blau\n' } },
             code: 'bash farbe.sh\necho "[$farbe]"\nsource farbe.sh\necho "[$farbe]"',
             expected: '[]\n[blau]',
@@ -507,15 +507,15 @@ export const unit: Unit = {
             title: 'Was passiert bei ./skript.sh?',
             prompt: 'Bringe die Schritte in die richtige Reihenfolge.',
             lines: [
-              'Die Shell prüft das Ausführungsrecht',
               'Die Shell erzeugt einen Kind-Prozess (fork)',
+              'Der Kernel prüft das Ausführungsrecht',
               'Der Kernel liest die Shebang-Zeile',
               'Der Interpreter /bin/bash startet',
               'Die Zeilen des Skripts laufen nacheinander',
               'Der Exit-Code geht an die aufrufende Shell zurück',
             ],
-            hints: ['Erst wird geprüft, dann gestartet, dann gearbeitet.'],
-            explanation: 'Fehlt das `x`-Recht, endet alles schon im ersten Schritt mit „Permission denied“. Der Exit-Code steht danach in `$?`.',
+            hints: ['Zuerst entsteht der neue Prozess, dann wird geprüft, dann gestartet, dann gearbeitet.'],
+            explanation: 'Fehlt das `x`-Recht, bricht der Kernel ab, bevor das Skript startet – die Meldung lautet „Permission denied“. Der Exit-Code steht danach in `$?`.',
           },
         },
         {
@@ -560,14 +560,14 @@ export const unit: Unit = {
           stages: [
             {
               cmd: 'echo "$PATH" | tr \':\' \'\\n\'',
-              note: 'Doppelpunkte durch Zeilenumbrüche ersetzen – so wird die Liste lesbar.',
+              note: 'Doppelpunkte durch Zeilenumbrüche ersetzen – so wird die Liste lesbar. Pipe `|` und `tr` lernst du in Einheit 7 kennen.',
               out: '/home/lernende/.local/bin\n/usr/local/bin\n/usr/bin\n/bin',
             },
           ],
         },
         {
           type: 'text',
-          md: '`PATH` ist eine **Umgebungsvariable**: eine Liste von Ordnern, getrennt durch `:`. Tippst du einen Befehl ohne `/`, sucht die Shell ihn in genau diesen Ordnern – im aktuellen Verzeichnis sucht sie **nicht**.',
+          md: '`PATH` ist eine **Umgebungsvariable** – ein benannter Wert, den die Shell auch an gestartete Programme weitergibt. Sie enthält eine Liste von Ordnern, getrennt durch `:`. Tippst du einen Befehl ohne `/`, sucht die Shell ihn in genau diesen Ordnern – im aktuellen Verzeichnis sucht sie **nicht**.',
         },
         {
           type: 'compare',
@@ -575,6 +575,17 @@ export const unit: Unit = {
             { label: 'Ohne Pfad', code: 'hallo.sh', tone: 'err', md: '`bash: hallo.sh: command not found` – das aktuelle Verzeichnis steht nicht im PATH.' },
             { label: 'Mit Pfad', code: './hallo.sh', tone: 'ok', md: 'Der `/` im Namen sagt: nicht suchen, genau diese Datei nehmen.' },
             { label: 'Im PATH installiert', code: 'hallo', tone: 'ok', md: 'Liegt das Skript in `~/.local/bin`, findest du es von überall – ganz ohne Pfad.' },
+          ],
+        },
+        {
+          type: 'anatomy',
+          title: 'Den PATH erweitern',
+          parts: [
+            { label: 'export', color: 'teal', code: 'export', note: 'Gibt den neuen Wert auch an Programme weiter, die du ab jetzt startest.' },
+            { label: 'Variable', color: 'purple', code: ' PATH=', note: '`PATH` bekommt einen neuen Wert. Um `=` steht kein Leerzeichen.' },
+            { label: 'Neuer Ordner', color: 'orange', code: '"$HOME/.local/bin', note: '`$HOME` ist dein Home-Verzeichnis. In Anführungszeichen ersetzt die Shell `~` nicht, daher `$HOME`.' },
+            { label: 'Trenner', color: 'gray', code: ':', note: 'Trennt die Ordner der Liste.' },
+            { label: 'Alter Wert', color: 'blue', code: '$PATH"', note: 'Der bisherige Inhalt. Ohne ihn wären alle Systemordner weg.' },
           ],
         },
         {
@@ -781,7 +792,7 @@ export const unit: Unit = {
               '`mkdir -p` legt beide Unterordner samt `projekt` an.',
               'Die README entsteht mit `echo "# Mein Projekt" > projekt/README.md` – in Anführungszeichen ist `#` kein Kommentar.',
             ],
-            explanation: 'Ohne Anführungszeichen wäre `# Mein Projekt` ein Kommentar, und `echo` gäbe nur eine leere Zeile aus. Genau solche Details machen Skripte zuverlässig.',
+            explanation: 'Ohne Anführungszeichen wäre alles ab `#` ein Kommentar – auch die Umleitung. `echo` gäbe nur eine leere Zeile aus, und `README.md` entstünde gar nicht. Genau solche Details machen Skripte zuverlässig.',
           },
         },
       ],

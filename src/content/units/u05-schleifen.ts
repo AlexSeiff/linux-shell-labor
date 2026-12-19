@@ -59,6 +59,10 @@ echo "Fertig"`,
           ],
         },
         {
+          type: 'text',
+          md: 'Ein **Glob** ist ein Muster für Dateinamen: `*` steht für beliebig viele Zeichen. Die Shell ersetzt `*.txt` durch alle passenden Namen im Ordner. Passt keine Datei, bleibt das Muster als Text stehen – die Schleife läuft dann einmal mit `*.txt`. Bei der **Brace-Expansion** erzeugt die Shell aus `{1..5}` die Folge `1 2 3 4 5`.',
+        },
+        {
           type: 'terminalDemo',
           title: 'Über Dateien laufen',
           setup: { files: { 'bild.png': '', 'liste.txt': 'Milch\n', 'notiz.txt': 'Idee\n' } },
@@ -193,7 +197,7 @@ done
           items: [
             { label: 'Brace-Expansion', code: 'for i in {1..5}; do', tone: 'ok', md: 'Kurz, aber nur mit **festen** Zahlen.' },
             { label: 'seq', code: 'for i in $(seq 1 "$n"); do', tone: 'ok', md: 'Funktioniert auch mit Variablen. `seq` ist ein eigenes Programm.' },
-            { label: 'C-Stil', code: 'for (( i=1; i<=n; i++ )); do', tone: 'ok', md: 'Start, Bedingung, Schritt – flexibel und ohne externes Programm.' },
+            { label: 'C-Stil', code: 'for (( i=1; i<=n; i++ )); do', tone: 'ok', md: 'Start, Bedingung, Schritt – flexibel und ohne externes Programm. Der Name stammt von der Programmiersprache C.' },
           ],
         },
         {
@@ -266,7 +270,7 @@ done`,
             kind: 'fill',
             title: 'Gerade Zahlen',
             prompt: 'Ergänze die C-Stil-Schleife so, dass sie 0, 2, 4, 6, 8 und 10 ausgibt.',
-            code: `for (( i={{0}}; i{{<=}}10; i{{+=2}} )); do
+            code: `for (( i={{0}}; i{{<=}}10; i{{+=2|=i+2}} )); do
   echo $i
 done`,
             hints: ['Start bei 0, 10 soll noch dabei sein, Schritt 2.'],
@@ -356,7 +360,7 @@ echo "Danach: $zaehler"`,
           type: 'callout',
           tone: 'danger',
           title: 'Endlosschleifen vermeiden',
-          md: 'Vergisst du `(( zaehler += 1 ))`, bleibt die Bedingung für immer wahr – das Skript hängt. Im echten Terminal stoppst du es mit **Strg+C**. Prüfe bei jeder while-Schleife: Was im Körper bringt die Bedingung irgendwann zum Kippen? `while true` ist nur sinnvoll, wenn im Körper ein `break` steht.',
+          md: 'Vergisst du `(( zaehler += 1 ))`, bleibt die Bedingung für immer wahr – das Skript hängt. Im echten Terminal stoppst du es mit **Strg+C**. Prüfe bei jeder while-Schleife: Was im Körper bringt die Bedingung irgendwann zum Kippen? `while true` ist nur sinnvoll, wenn im Körper ein `break` steht – es beendet die Schleife (mehr dazu in Lektion 5).',
         },
         {
           type: 'exercise',
@@ -450,7 +454,12 @@ echo "Summe 1 bis $n: $summe"
           title: 'Das Standardmuster',
           parts: [
             { label: 'Schleife', color: 'green', code: 'while', note: 'Läuft, solange `read` erfolgreich ist.' },
-            { label: 'IFS leeren', color: 'orange', code: ' IFS=', note: 'Leerzeichen am Zeilenanfang und -ende bleiben erhalten.' },
+            {
+              label: 'IFS leeren',
+              color: 'orange',
+              code: ' IFS=',
+              note: '`IFS` legt fest, an welchen Zeichen `read` trennt (normal: Leerzeichen, Tab, Zeilenumbruch). Leer gesetzt – und nur für dieses `read` – bleiben Leerzeichen am Zeilenanfang und -ende erhalten.',
+            },
             { label: 'Zeile lesen', color: 'blue', code: ' read -r zeile; do\n', note: '`read` liest eine Zeile in `zeile`. `-r` lässt Backslashes in Ruhe. Am Dateiende liefert read Exit-Code 1.' },
             { label: 'Körper', color: 'gray', code: '  echo "Gelesen: $zeile"\n', note: 'Einmal pro Zeile.' },
             { label: 'Eingabe', color: 'pink', code: 'done < einkauf.txt', note: 'Die Umleitung gilt für die ganze Schleife: Jedes `read` holt die nächste Zeile.' },
@@ -498,6 +507,10 @@ echo "$nr Zeilen"`,
         {
           type: 'text',
           md: '`read` kann eine Zeile auch auf mehrere Variablen verteilen. Mit `IFS=,` trennt es an Kommas – praktisch für CSV-Dateien: `while IFS=, read -r name stadt; do …`. Die letzte Variable bekommt den ganzen Rest der Zeile.',
+        },
+        {
+          type: 'text',
+          md: 'Statt aus einer Datei kann die Schleife auch aus einer **Pipe** lesen: `befehl1 | befehl2` gibt die Ausgabe von `befehl1` als Eingabe an `befehl2` weiter (ausführlich in Einheit 7). Unten filtert `grep -v` zuerst alle Zeilen heraus, die mit `#` beginnen – `-v` zeigt nur Zeilen, die **nicht** passen.',
         },
         {
           type: 'pipeline',
@@ -560,7 +573,6 @@ echo "Anzahl: $anzahl"`,
             id: 'u05-lesen-3',
             kind: 'script',
             title: 'Zeilen nummerieren',
-          setup: { files: { 'einkauf.txt': 'Milch\nBrot\n' } },
             fileName: 'nummeriere.sh',
             prompt:
               'Schreibe `nummeriere.sh`: Es liest Zeilen von der Standardeingabe und gibt jede als `<nr>: <zeile>` aus, beginnend bei 1. Leerzeichen am Zeilenanfang und Backslashes müssen erhalten bleiben.',
@@ -627,10 +639,10 @@ echo "$anzahl Personen"
                 expectExit: 0,
               },
             ],
-            requires: [{ pattern: 'IFS=,', message: 'Trenne die Felder mit IFS=, beim read.' }],
+            requires: [{ pattern: 'IFS=[\'"]?,', message: 'Trenne die Felder mit IFS=, beim read.' }],
             hints: [
               '`read` kann direkt in drei Variablen lesen: `IFS=, read -r name stadt alter`.',
-              'Den Zähler erhöhst du im Körper, die Summe gibst du nach `done < personen.csv` aus.',
+              'Den Zähler erhöhst du im Körper, die Anzahl gibst du nach `done < personen.csv` aus.',
             ],
             explanation:
               'Mit `IFS=,` trennt read nur an Kommas, darum bleibt „Bad Tölz“ ein Feld. Weil die Datei per `<` umgeleitet ist und keine Pipe im Spiel ist, ist `anzahl` nach der Schleife noch da.',

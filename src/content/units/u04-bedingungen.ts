@@ -24,6 +24,12 @@ export const unit: Unit = {
           md: 'Jeder Befehl endet mit einem **Exit-Code** (auch Rückgabewert oder Status): einer Zahl von 0 bis 255. `0` bedeutet Erfolg, jede andere Zahl einen Fehler oder ein „Nein“. Die Shell merkt sich den Code des zuletzt ausgeführten Befehls in der Spezialvariablen `$?`.',
         },
         {
+          type: 'callout',
+          tone: 'info',
+          title: 'Neu: grep',
+          md: '`grep muster datei` sucht in der Datei nach Zeilen, die das Muster enthalten, und gibt sie aus. Mit `-q` („quiet“) gibt es nichts aus, sondern meldet nur über den Exit-Code, ob es etwas gefunden hat. Mehr zu `grep` folgt in Einheit 7.',
+        },
+        {
           type: 'terminalDemo',
           title: 'Exit-Codes sichtbar machen',
           setup: { files: { 'notizen.txt': 'Linux lernen\n' } },
@@ -42,7 +48,7 @@ export const unit: Unit = {
           rows: [
             ['`0`', 'Erfolg', '`ls` hat die Datei gefunden'],
             ['`1`', 'Allgemeiner Fehler oder „nein“', '`grep` findet keinen Treffer, `false`'],
-            ['`2`', 'Falsche Benutzung', '`ls` mit fehlender Datei, ungültige Option'],
+            ['`2`', 'Falsche Benutzung oder schwerer Fehler (je nach Programm)', 'ungültige Option, `ls` mit fehlender Datei'],
             ['`126`', 'Datei gefunden, aber nicht ausführbar', '`./skript.sh` ohne x-Recht'],
             ['`127`', 'Befehl nicht gefunden', 'Tippfehler wie `ehco hallo`'],
             ['`130`', 'Mit Strg+C abgebrochen', '128 + Signalnummer 2'],
@@ -124,8 +130,8 @@ echo $?`,
             prompt:
               'Erstelle ein Skript `fehler.sh`, das mit Exit-Code `3` endet. Mach es ausführbar, führe es aus und lass dir danach mit `echo $?` den Exit-Code anzeigen.',
             hints: [
-              'Ohne Editor entsteht die Datei z. B. mit `printf`.',
-              "`printf '#!/bin/bash\\nexit 3\\n' > fehler.sh`, dann `chmod +x fehler.sh`.",
+              'Ohne Editor entsteht die Datei mit `echo` und Umleitungen (`>` und `>>`) – wie in Einheit 2.',
+              "`echo '#!/bin/bash' > fehler.sh` und `echo 'exit 3' >> fehler.sh`, dann `chmod +x fehler.sh`.",
               'Danach: `./fehler.sh` und sofort `echo $?`.',
             ],
             checks: [
@@ -134,7 +140,7 @@ echo $?`,
               { label: 'Exit-Code mit echo $? angezeigt', type: 'commandUsed', pattern: 'echo\\s+"?\\$\\?' },
               { label: 'Ausgabe zeigt 3', type: 'outputContains', text: '3' },
             ],
-            solution: ["printf '#!/bin/bash\\nexit 3\\n' > fehler.sh", 'chmod +x fehler.sh', './fehler.sh', 'echo $?'],
+            solution: ["echo '#!/bin/bash' > fehler.sh", "echo 'exit 3' >> fehler.sh", 'chmod +x fehler.sh', './fehler.sh', 'echo $?'],
             explanation:
               '`exit 3` beendet das Skript mit dem Code 3. Die aufrufende Shell legt ihn in `$?` ab – aber nur bis zum nächsten Befehl.',
           },
@@ -360,7 +366,7 @@ fi`,
               label: 'Umweg über $?',
               code: 'mkdir archiv\nif [[ $? -eq 0 ]]; then\n  echo "angelegt"\nfi',
               tone: 'warn',
-              md: 'Funktioniert, ist aber länger und bricht, sobald jemand eine Zeile dazwischen einfügt.',
+              md: 'Funktioniert, ist aber länger und bricht, sobald jemand eine Zeile dazwischen einfügt. (`[[ … ]]` lernst du in der nächsten Lektion.)',
             },
           ],
         },
@@ -409,7 +415,7 @@ done`,
             title: 'Bekannte Benutzer',
             fileName: 'kenne.sh',
             prompt:
-              'Schreibe `kenne.sh`: Steht der Name aus `$1` als ganze Zeile in `benutzer.txt`, gib `<Name> ist bekannt.` aus. Sonst gib `<Name> ist unbekannt.` aus und beende das Skript mit Exit-Code `1`.',
+              'Schreibe `kenne.sh`: Steht der Name aus `$1` als ganze Zeile in `benutzer.txt`, gib `<Name> ist bekannt.` aus. Sonst gib `<Name> ist unbekannt.` aus und beende das Skript mit Exit-Code `1`.\n\nMit der Option `-x` passt `grep` nur auf ganze Zeilen.',
             setup: { files: { 'benutzer.txt': 'anna\nben\ncarla\n' } },
             starter: `#!/bin/bash
 # Prüfe, ob "$1" in benutzer.txt steht
@@ -432,7 +438,7 @@ fi
             ],
             requires: [{ pattern: '\\bif\\b', message: 'Verwende eine if-Anweisung.' }],
             hints: [
-              '`grep -x` passt nur auf ganze Zeilen, `-q` macht grep still.',
+              'Nutze `grep` mit `-q` und `-x` direkt als Bedingung hinter `if`.',
               '`if grep -qx "$1" benutzer.txt; then … else … exit 1; fi`',
             ],
             explanation:
@@ -746,7 +752,7 @@ fi
           type: 'callout',
           tone: 'warn',
           title: 'Stolperfalle i++',
-          md: '`(( i++ ))` liefert den **alten** Wert von `i`. Ist `i` vorher 0, ist das Ergebnis 0 und der Exit-Code 1. Normalerweise egal – mit `set -e` bricht das Skript dort aber ab (Einheit 6). Sicher ist `(( i += 1 ))` oder `i=$(( i + 1 ))`.',
+          md: '`(( i++ ))` erhöht `i` um 1, liefert als Ergebnis aber den **alten** Wert von `i`. Ist `i` vorher 0, ist das Ergebnis 0 und der Exit-Code 1. Normalerweise egal – mit `set -e` bricht das Skript dort aber ab (Einheit 6). Sicher ist `(( i += 1 ))` oder `i=$(( i + 1 ))`.',
         },
         { type: 'heading', text: 'case: ein Wert, viele Muster' },
         {
@@ -757,7 +763,7 @@ fi
             { label: 'Kopf', color: 'orange', code: 'case "$antwort" in', note: 'Der Wert, der geprüft wird.' },
             { label: 'Muster 1', color: 'green', code: '  j|J|ja|Ja)', note: '`|` trennt Alternativen.' },
             { label: 'Befehle', color: 'blue', code: '    echo "Weiter geht’s"\n    ;;', note: '`;;` beendet den Zweig.' },
-            { label: 'Muster 2', color: 'green', code: '  n*|N*)\n    echo "Abbruch"\n    ;;', note: 'Glob-Muster wie bei Dateinamen: `*`, `?`, `[abc]`.' },
+            { label: 'Muster 2', color: 'green', code: '  n*|N*)\n    echo "Abbruch"\n    ;;', note: 'Glob-Muster wie bei Dateinamen: `*` (beliebig viele Zeichen), `?` (genau ein Zeichen), `[abc]` (eins davon), `[!0-9]` (ein Zeichen, aber keine Ziffer).' },
             { label: 'Rest', color: 'gray', code: '  *)\n    echo "Bitte j oder n"\n    ;;', note: '`*` passt auf alles – der Sonst-Fall, immer zuletzt.' },
             { label: 'Ende', color: 'purple', code: 'esac', note: '`case` rückwärts.' },
           ],
@@ -995,7 +1001,7 @@ fi
             prompt: `Schreibe \`loeschen.sh\`, das die Datei aus \`$1\` erst nach einer Rückfrage löscht:
 
 1. Gibt es die Datei nicht, gib \`<datei> gibt es nicht.\` aus und beende mit Exit-Code \`1\`.
-2. Sonst gib \`<datei> wirklich löschen? (j/n)\` aus und lies die Antwort mit \`read -r antwort\`.
+2. Sonst gib \`<datei> wirklich löschen? (j/n)\` aus und lies die Antwort mit \`read -r antwort\` (liest eine Zeile von der Eingabe in die Variable \`antwort\`).
 3. Bei \`j\`, \`J\`, \`ja\` oder \`Ja\`: Datei löschen und \`Gelöscht.\` ausgeben.
 4. Bei \`n\`, \`N\`, \`nein\` oder \`Nein\`: \`Abgebrochen.\` ausgeben.
 5. Bei allem anderen: \`Ungültige Antwort.\` ausgeben, Exit-Code \`2\`.`,
