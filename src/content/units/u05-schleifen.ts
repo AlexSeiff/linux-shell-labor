@@ -954,6 +954,46 @@ done
         {
           type: 'exercise',
           exercise: {
+            id: 'u05-args-pre',
+            kind: 'predict',
+            title: 'Eine Option mit Wert',
+            prompt:
+              'Die Schleife schaut immer nur auf `$1`. Die Option `-n` bringt einen Wert mit, der in `$2` steht. Das Skript wird mit `bash skript.sh eins -n Ada zwei` aufgerufen. Was gibt es aus?',
+            args: ['eins', '-n', 'Ada', 'zwei'],
+            code: `name="niemand"
+rest=""
+while (( $# > 0 )); do
+  case "$1" in
+    -n)
+      name="$2"
+      shift
+      ;;
+    *)
+      rest="$rest $1"
+      ;;
+  esac
+  shift
+done
+echo "Name: $name"
+echo "Rest:$rest"`,
+            options: [
+              'Name: Ada\nRest: eins zwei',
+              'Name: Ada\nRest: eins Ada zwei',
+              'Name: niemand\nRest: eins -n Ada zwei',
+              'Name: Ada\nRest: zwei',
+            ],
+            expected: 'Name: Ada\nRest: eins zwei',
+            hints: [
+              'Spiel die Durchläufe durch und schreib nach jedem `shift` auf, was in `$1` steht.',
+              'Bei `-n` laufen **zwei** `shift`: eines im Zweig, eines am Ende der Schleife. Damit fallen `-n` und `Ada` weg.',
+            ],
+            explanation:
+              '1. Durchlauf: `$1` ist `eins` → landet in `rest`, ein `shift`. 2. Durchlauf: `$1` ist `-n` → `name` wird `$2`, also `Ada`. Das `shift` im Zweig und das am Schleifenende entfernen `-n` **und** `Ada`. 3. Durchlauf: `zwei` → `rest`. Ohne das innere `shift` käme `Ada` als eigenes Argument noch einmal dran und stünde fälschlich im Rest.',
+          },
+        },
+        {
+          type: 'exercise',
+          exercise: {
             id: 'u05-args-4',
             kind: 'script',
             title: 'Optionen auswerten',

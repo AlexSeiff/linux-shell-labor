@@ -1360,6 +1360,40 @@ export const unit: Unit = {
         {
           type: 'exercise',
           exercise: {
+            id: 'u08-getopts-1',
+            kind: 'predict',
+            title: 'Was getopts übrig lässt',
+            prompt:
+              '`OPTIND` ist die Nummer des nächsten Arguments, das getopts lesen würde. Das Skript wird mit `bash skript.sh -v -n Ada start` aufgerufen. Was gibt es aus?',
+            args: ['-v', '-n', 'Ada', 'start'],
+            code: `v=0
+name="Welt"
+while getopts "vn:" opt; do
+  case "$opt" in
+    v) v=1 ;;
+    n) name="$OPTARG" ;;
+  esac
+done
+shift $((OPTIND - 1))
+echo "v=$v name=$name befehl=$1"`,
+            options: [
+              'v=1 name=Ada befehl=start',
+              'v=1 name=Welt befehl=start',
+              'v=1 name=Ada befehl=-v',
+              'v=1 name=Ada befehl=Ada',
+            ],
+            expected: 'v=1 name=Ada befehl=start',
+            hints: [
+              'Der Doppelpunkt in `"vn:"` heißt: Das Wort nach `-n` ist der Wert – getopts legt ihn in `$OPTARG`.',
+              'Nach der Schleife zeigt `OPTIND` auf `start`, das 4. Argument. `shift 3` entfernt `-v`, `-n` und `Ada`.',
+            ],
+            explanation:
+              'getopts liest `-v` und dann `-n` samt Wert `Ada` (in `$OPTARG`). Bei `start` hört es auf, weil das keine Option ist; `OPTIND` ist dann 4. `shift $((OPTIND - 1))` entfernt die drei Optionswörter, sodass `start` in `$1` steht. Ohne das `shift` wäre `$1` noch `-v`; wer nur die zwei Optionen zählt und `shift 2` rechnet, landet bei `Ada`.',
+          },
+        },
+        {
+          type: 'exercise',
+          exercise: {
             id: 'u08-dienst-2',
             kind: 'script',
             title: 'Stufe 2: Optionen mit getopts',

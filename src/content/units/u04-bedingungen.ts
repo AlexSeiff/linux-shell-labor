@@ -60,6 +60,38 @@ export const unit: Unit = {
           title: '$? ist flüchtig',
           md: 'Jeder Befehl überschreibt `$?` – auch `echo`. Brauchst du den Code später noch, speichere ihn sofort: `status=$?`.',
         },
+        {
+          type: 'exercise',
+          exercise: {
+            id: 'u04-grepq-1',
+            kind: 'terminal',
+            title: 'grep -q fragen lassen',
+            prompt:
+              'In `planeten.txt` stehen die Zeilen `Merkur`, `Venus`, `Erde` und `Mars`. Frag mit `grep -q`, ob „Mars“ darin vorkommt, und lass dir direkt danach den Exit-Code zeigen. Mach dasselbe mit „Pluto“.\n\nTippe beides jeweils in **eine** Zeile: Ein `;` trennt zwei Befehle, die nacheinander laufen – z. B. `grep -q Mars planeten.txt; echo $?`.',
+            setup: { files: { 'planeten.txt': 'Merkur\nVenus\nErde\nMars\n' } },
+            hints: [
+              '`grep -q` gibt selbst nichts aus. Die Antwort steckt nur in `$?`.',
+              '`grep -q Mars planeten.txt; echo $?` und danach `grep -q Pluto planeten.txt; echo $?`',
+            ],
+            checks: [
+              {
+                label: 'grep -q Mars …; echo $?',
+                type: 'commandUsed',
+                pattern: 'grep\\s+-q\\s+"?Mars"?\\s+planeten\\.txt\\s*;\\s*echo\\s+"?\\$\\?',
+              },
+              {
+                label: 'grep -q Pluto …; echo $?',
+                type: 'commandUsed',
+                pattern: 'grep\\s+-q\\s+"?Pluto"?\\s+planeten\\.txt\\s*;\\s*echo\\s+"?\\$\\?',
+              },
+              { label: 'Ausgabe zeigt 0 (Treffer)', type: 'outputContains', text: '0' },
+              { label: 'Ausgabe zeigt 1 (kein Treffer)', type: 'outputContains', text: '1' },
+            ],
+            solution: ['grep -q Mars planeten.txt; echo $?', 'grep -q Pluto planeten.txt; echo $?'],
+            explanation:
+              '„Mars“ steht in der Datei → grep meldet Erfolg, `$?` ist `0`. „Pluto“ fehlt → `1`. Das `echo $?` muss **direkt** nach `grep` kommen, sonst zeigt `$?` schon den Code eines anderen Befehls. Genau diese 0 oder 1 werten später `&&`, `||` und `if` aus.',
+          },
+        },
         { type: 'heading', text: 'Eigene Exit-Codes mit exit' },
         {
           type: 'code',
@@ -907,6 +939,48 @@ esac
             requires: [{ pattern: '\\bcase\\b', message: 'Verwende case.' }],
             hints: ['Muster mit Alternativen: `*.jpg|*.png)`', 'Der Fall `*)` muss als letzter stehen.'],
             explanation: 'case vergleicht mit Glob-Mustern. `*.jpg|*.png` passt auf beide Endungen, `*)` fängt den Rest ab.',
+          },
+        },
+        {
+          type: 'exercise',
+          exercise: {
+            id: 'u04-case-neg-1',
+            kind: 'script',
+            title: 'Nur Ziffern?',
+            fileName: 'ziffern.sh',
+            prompt: `\`ziffern.sh\` soll prüfen, ob \`$1\` nur aus Ziffern besteht, und \`Zahl\` oder \`keine Zahl\` ausgeben. Das Skript hat einen Denkfehler: Es sagt schon \`Zahl\`, sobald **irgendeine** Ziffer vorkommt – auch bei \`4x2\`.
+
+Dreh die Frage um: Statt „Kommt eine Ziffer vor?“ frag „Kommt irgendwo ein Zeichen vor, das **keine** Ziffer ist?“. Auch ein leeres Argument ist keine Zahl – das leere Muster schreibst du als \`''\`.`,
+            starter: `#!/bin/bash
+case "$1" in
+  *[0-9]*) echo "Zahl" ;;
+  *) echo "keine Zahl" ;;
+esac
+`,
+            solution: `#!/bin/bash
+case "$1" in
+  ''|*[!0-9]*) echo "keine Zahl" ;;
+  *) echo "Zahl" ;;
+esac
+`,
+            tests: [
+              { name: '42', args: ['42'], expectStdout: 'Zahl' },
+              { name: '4x2', args: ['4x2'], expectStdout: 'keine Zahl' },
+              { name: '-5', args: ['-5'], expectStdout: 'keine Zahl' },
+              { name: 'abc', args: ['abc'], expectStdout: 'keine Zahl' },
+              { name: 'leer', args: [''], expectStdout: 'keine Zahl' },
+            ],
+            requires: [
+              { pattern: '\\bcase\\b', message: 'Verwende case.' },
+              { pattern: '\\[!0-9\\]', message: 'Verwende das Muster [!0-9] für „keine Ziffer“.' },
+            ],
+            hints: [
+              '`[!0-9]` steht für genau ein Zeichen, das keine Ziffer ist. Davor und dahinter darf beliebig viel stehen.',
+              'Das Muster für „enthält irgendwo eine Nicht-Ziffer“ ist `*[!0-9]*`. Der Sonst-Fall `*)` ist dann die Zahl.',
+              '`\'\'|*[!0-9]*) echo "keine Zahl" ;;` als erster Zweig, danach `*) echo "Zahl" ;;`',
+            ],
+            explanation:
+              '`*[0-9]*` passt schon, wenn eine einzige Ziffer vorkommt – damit lässt sich „nur Ziffern“ nicht prüfen. Umgekehrt geht es: Passt `*[!0-9]*`, steckt irgendwo ein falsches Zeichen drin. Bleibt nur der leere Text übrig, der keine Nicht-Ziffer enthält, aber trotzdem keine Zahl ist – den fängt `\'\'` ab.',
           },
         },
       ],

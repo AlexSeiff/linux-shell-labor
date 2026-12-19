@@ -1168,6 +1168,45 @@ main "$@"
         {
           type: 'exercise',
           exercise: {
+            id: 'u06-dispatch-1',
+            kind: 'fill',
+            title: 'Unterbefehle verteilen',
+            prompt: `Ein Werkzeug \`todo.sh\` kennt zwei **Unterbefehle**: \`todo.sh add TEXT…\` und \`todo.sh list\`. Jeder Unterbefehl ist eine eigene Funktion (\`cmd_add\`, \`cmd_list\`, dazu \`usage\`). \`main\` schaut nur auf das erste Wort und verteilt.
+
+Ergänze die Lücken:
+
+- Wegen \`set -u\` darf ein fehlendes \`$1\` keinen Fehler auslösen – es soll dann leer sein.
+- \`cmd_add\` soll nur den Text bekommen, nicht das Wort \`add\`.
+- Alles Unbekannte (auch ein leerer Aufruf) zeigt die Hilfe und endet mit dem Code für falsche Benutzung.`,
+            code: `main() {
+  case "\${1{{:-}}}" in
+    add)
+      {{shift}}
+      cmd_add {{"$@"}}
+      ;;
+    list)
+      cmd_list
+      {{;;}}
+    {{*}})
+      usage
+      exit {{2}}
+      ;;
+  esac
+}
+
+main "$@"`,
+            hints: [
+              '`${1:-Standard}` setzt einen Ersatzwert ein, wenn `$1` fehlt. Hier soll der Ersatz leer sein.',
+              'Ein `shift` entfernt `add`. Danach reichst du **alle** übrigen Argumente einzeln geschützt weiter.',
+              'Lösung der Reihe nach: `:-`, `shift`, `"$@"`, `;;`, `*`, `2`.',
+            ],
+            explanation:
+              '`${1:-}` ergibt einen leeren Text statt eines Fehlers, wenn kein Argument da ist – dann greift `*)`. Nach `shift` steht der Text in `$1`, `$2` …, und `"$@"` reicht ihn vollständig an `cmd_add` weiter. Exit-Code `2` heißt „falsch bedient“. So bleibt `main` kurz: Es verteilt nur, die Arbeit steckt in den Funktionen.',
+          },
+        },
+        {
+          type: 'exercise',
+          exercise: {
             id: 'u06-praxis-3',
             kind: 'script',
             title: 'Notiz-Werkzeug',
